@@ -110,7 +110,12 @@ class MyApp extends StatelessWidget {
           pageBuilder: (context, state) {
             final productIdStr = state.uri.queryParameters['productId'];
             final productId = int.tryParse(productIdStr ?? '');
-            return NoTransitionPage(child: SellPage(productId: productId));
+            return NoTransitionPage(
+              child: SellPage(
+                key: ValueKey(productId ?? 'create'), // forces new form
+                productId: productId,
+              ),
+            );
           },
         ),
         GoRoute(
@@ -118,7 +123,12 @@ class MyApp extends StatelessWidget {
           pageBuilder: (context, state) {
             final productId =
                 int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-            return NoTransitionPage(child: SellPage(productId: productId));
+            return NoTransitionPage(
+              child: SellPage(
+                key: ValueKey(productId == 0 ? 'create' : productId),
+                productId: productId == 0 ? null : productId,
+              ),
+            );
           },
         ),
         GoRoute(

@@ -101,6 +101,44 @@ double? parsePrice(String text) {
   return double.tryParse(cleaned);
 }
 
+// ========== ADD THESE TWO FUNCTIONS HERE ==========
+
+/// Shared price validator for main form + variant dialog.
+String? priceValidator(
+  String? value, {
+  bool required = true,
+  String emptyMessage = 'Please enter Price',
+  bool mustBePositive = true,
+}) {
+  if (value == null || value.trim().isEmpty) {
+    return required ? emptyMessage : null;
+  }
+
+  final price = parsePrice(value);
+  if (price == null) {
+    return 'Invalid price';
+  }
+
+  if (mustBePositive && price <= 0) {
+    return 'Must be > 0';
+  }
+
+  return null;
+}
+
+/// Discount price validator (only when discount is enabled).
+String? discountPriceValidator(String? value, {required bool enabled}) {
+  if (!enabled) return null;
+  return priceValidator(
+    value,
+    required: true,
+    emptyMessage: 'Enter discount price',
+    mustBePositive: false,
+  );
+}
+
+// ========== END ==========
+
 class _VariantDialog extends StatefulWidget {
   final ProductVariant? existingVariant;
   final bool isEdit;
@@ -135,12 +173,13 @@ class _VariantDialogState extends State<_VariantDialog> {
 
       variantController.text = item.variantName;
       variantqtyController.text = item.quantity.toStringAsFixed(0);
-      variantpriceController.text = item.price.toStringAsFixed(0);
 
-      if (item.discountPrice != null) {
-        variantdiscountPriceController.text = item.discountPrice!
-            .toStringAsFixed(0);
+      variantpriceController.text = NumberFormat('#,##0').format(item.price);
 
+      if (item.discountPrice != null && item.discountPrice! > 0) {
+        variantdiscountPriceController.text = NumberFormat(
+          '#,##0',
+        ).format(item.discountPrice!);
         enableDiscountPrice = true;
       }
     }
@@ -160,14 +199,14 @@ class _VariantDialogState extends State<_VariantDialog> {
       return;
     }
 
-    final price = double.tryParse(variantpriceController.text.trim());
+    // Use parsePrice so commas are stripped
+    final price = parsePrice(variantpriceController.text);
     final quantity = int.tryParse(variantqtyController.text.trim());
 
     final discountPriceText = variantdiscountPriceController.text.trim();
-
     final discountPrice = discountPriceText.isEmpty
         ? null
-        : double.tryParse(discountPriceText);
+        : parsePrice(discountPriceText);
 
     if (price == null || quantity == null) {
       return;
@@ -178,10 +217,7 @@ class _VariantDialogState extends State<_VariantDialog> {
     }
 
     final variant = ProductVariant(
-      // Keep existing ID when editing.
-      // Use empty string for a new variant.
       variantId: widget.existingVariant?.variantId ?? '',
-
       variantName: variantController.text.trim(),
       quantity: quantity,
       price: price,
@@ -288,23 +324,7 @@ class _VariantDialogState extends State<_VariantDialog> {
                         border: OutlineInputBorder(),
                       ),
 
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return "Please enter Price";
-                        }
-
-                        final price = double.tryParse(value.trim());
-
-                        if (price == null) {
-                          return "Invalid price";
-                        }
-
-                        if (price <= 0) {
-                          return "Must be > 0";
-                        }
-
-                        return null;
-                      },
+                      validator: (value) => priceValidator(value),
                     ),
                   ),
 
@@ -329,23 +349,10 @@ class _VariantDialogState extends State<_VariantDialog> {
                             border: OutlineInputBorder(),
                           ),
 
-                          validator: (value) {
-                            if (!enableDiscountPrice) {
-                              return null;
-                            }
-
-                            if (value == null || value.trim().isEmpty) {
-                              return "Enter discount price";
-                            }
-
-                            final discountPrice = double.tryParse(value.trim());
-
-                            if (discountPrice == null) {
-                              return "Invalid price";
-                            }
-
-                            return null;
-                          },
+                          validator: (value) => discountPriceValidator(
+                            value,
+                            enabled: enableDiscountPrice,
+                          ),
                         ),
 
                         Row(
@@ -622,7 +629,6 @@ class _SellPageState extends State<SellPage> {
 
   bool get _contactsReadOnly {
     // Existing positive group IDs load saved contacts and remain read-only.
-    // Group 0 and the new-contact option remain editable.
     return selectedBusinessContactGroupId != null &&
         selectedBusinessContactGroupId! > 0 &&
         !isNewBuyerMethod;
@@ -779,7 +785,17 @@ class _SellPageState extends State<SellPage> {
       titleController.text = product.title;
       descriptionController.text = product.description;
       conditionController.text = product.condition;
-      priceController.text = product.price.toString();
+      final topPrice = parsePrice(product.price) ?? 0;
+      priceController.text = formatMoney(topPrice);
+
+      final topDiscount = parsePrice(product.discountPrice);
+      if (topDiscount != null && topDiscount > 0) {
+        discountPriceController.text = formatMoney(topDiscount);
+        enableDiscountPrice = true;
+      } else {
+        discountPriceController.clear();
+        enableDiscountPrice = false;
+      }
       skuController.text = product.sku;
       qtyController.text = product.quantity.toString();
       _productBusinessContactGroupId = product.businessContactGroupId;
@@ -1225,7 +1241,6 @@ class _SellPageState extends State<SellPage> {
     if (method == null) return;
 
     // Group 0 is a valid dropdown option, but its detail endpoint
-    // should not be called.
     if (method.methodId == 0) {
       setState(() {
         selectedBusinessContactGroupId = 0;
@@ -3058,6 +3073,28 @@ class _SellPageState extends State<SellPage> {
                       return;
                     }
 
+                    // Main form price only (no variants → simple product)
+                    if (variants.isEmpty) {
+                      final priceErr = priceValidator(priceController.text);
+                      if (priceErr != null) {
+                        setState(() => priceError = priceErr);
+                        return;
+                      }
+
+                      if (enableDiscountPrice) {
+                        final discountErr = discountPriceValidator(
+                          discountPriceController.text,
+                          enabled: true,
+                        );
+                        if (discountErr != null) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(discountErr)));
+                          return;
+                        }
+                      }
+                    }
+
                     // if (locationController.text.trim().isEmpty) {
                     //   ScaffoldMessenger.of(context).showSnackBar(
                     //     const SnackBar(content: Text('Location is required.')),
@@ -3090,7 +3127,7 @@ class _SellPageState extends State<SellPage> {
                       });
                       return;
                     }
-                    // ---- Business contact group + payload ----
+                    // Business contact group + payload
 
                     final int groupId = isNewBuyerMethod
                         ? 0
@@ -3132,7 +3169,7 @@ class _SellPageState extends State<SellPage> {
                         ? double.tryParse(discountPriceController.text.trim())
                         : null;
 
-                    // Clean prices (remove thousand separators)
+                    // Clean prices (commas removed)
                     final double? parsedMainPrice = parsePrice(
                       priceController.text,
                     );
@@ -3142,26 +3179,52 @@ class _SellPageState extends State<SellPage> {
                         ? parsePrice(discountPriceController.text)
                         : null;
 
-                    // When user did NOT add any variants, still send a single
-                    // entry in pVariantList built from the simple form fields.
-                    // variantName = SKU (optional). This keeps create/update
-                    // consistent with how a single-variant product is loaded.
                     List<ProductVariant> variantsToSend =
                         List<ProductVariant>.from(variants);
 
-                    if (variantsToSend.isEmpty) {
-                      final qty = int.tryParse(qtyController.text.trim()) ?? 0;
-                      final sku = skuController.text.trim();
+                    // Always use main-form discount for product-level
+                    final double? productLevelDiscount = parsedDiscountPrice;
 
-                      variantsToSend = [
-                        ProductVariant(
-                          variantId: '',
-                          variantName: sku, // SKU becomes variantName
-                          price: parsedMainPrice ?? 0,
-                          quantity: qty,
-                          discountPrice: parsedDiscountPrice,
-                        ),
-                      ];
+                    final bool isEdit = widget.productId != null;
+
+                    if (!isEdit) {
+                      // CREATE only: add item-level row (SKU, price, discount, stock)
+                      final int itemQty =
+                          int.tryParse(qtyController.text.trim()) ?? 0;
+                      final String itemSku = skuController.text.trim();
+
+                      final itemLevelVariant = ProductVariant(
+                        variantId: '',
+                        variantName: itemSku,
+                        price: parsedMainPrice ?? 0,
+                        quantity: itemQty,
+                        discountPrice: parsedDiscountPrice,
+                      );
+
+                      if (variantsToSend.isEmpty) {
+                        variantsToSend = [itemLevelVariant];
+                      } else {
+                        variantsToSend = [...variantsToSend, itemLevelVariant];
+                      }
+                    } else {
+                      // EDIT: only variants from the table/dialog
+                      // If table is empty (single-variant product shown on main form),
+                      // build one row from main form so update still has a variant
+                      if (variantsToSend.isEmpty) {
+                        final int itemQty =
+                            int.tryParse(qtyController.text.trim()) ?? 0;
+                        final String itemSku = skuController.text.trim();
+
+                        variantsToSend = [
+                          ProductVariant(
+                            variantId: '',
+                            variantName: itemSku,
+                            price: parsedMainPrice ?? 0,
+                            quantity: itemQty,
+                            discountPrice: parsedDiscountPrice,
+                          ),
+                        ];
+                      }
                     }
 
                     // Existing images the user kept (for UPDATE → pImageList)
@@ -3177,12 +3240,10 @@ class _SellPageState extends State<SellPage> {
                       }
                     }
 
-                    // New images only (bytes for CREATE / optional UPDATE upload)
                     final List<Uint8List?> newImageBytes = imageSlots
                         .map((s) => s.isNew ? s.bytes : null)
                         .toList();
 
-                    // ========== DEBUG: image slots + what will be sent ==========
                     debugPrint(
                       '========== SELL PAGE IMAGE DEBUG (before update) ==========',
                     );
@@ -3250,7 +3311,7 @@ class _SellPageState extends State<SellPage> {
                           description: descriptionController.text.trim(),
                           location: locationController.text.trim(),
                           price: parsedMainPrice ?? 0,
-                          discountPrice: parsedDiscountPrice,
+                          discountPrice: productLevelDiscount,
                           quantity:
                               int.tryParse(qtyController.text.trim()) ?? 0,
                           condition: conditionController.text.trim(),
@@ -3276,13 +3337,13 @@ class _SellPageState extends State<SellPage> {
                           description: descriptionController.text.trim(),
                           location: locationController.text.trim(),
                           price: (parsedMainPrice ?? 0).toString(),
-                          discountPrice: parsedDiscountPrice != null
-                              ? parsedDiscountPrice.toString()
+                          discountPrice: productLevelDiscount != null
+                              ? productLevelDiscount.toString()
                               : null,
                           quantity:
                               int.tryParse(qtyController.text.trim()) ?? 0,
                           condition: conditionController.text.trim(),
-                          status: isActive ? 'Active' : 'Inactive',
+                          status: isActive ? 'active' : 'inactive',
                           businessContactGroupId: groupId,
                           categoryIds: _categoryIdsForSubmit,
                           variants: variantsToSend, // ← uses synthetic list
