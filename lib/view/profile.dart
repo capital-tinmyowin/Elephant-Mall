@@ -28,7 +28,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _avatarUrl;
   String? _coverUrl;
   bool _isLoadingProfile = false;
-  
+
   // Profile data starts empty and is populated from the profile API.
   // About Me remains local and is intentionally not bound to the API.
   Map<String, dynamic> profileData = {
@@ -145,7 +145,11 @@ class _ProfilePageState extends State<ProfilePage> {
     {"title": "Profile", "icon": Icons.person_outline},
     // {"title": "Account Settings", "icon": Icons.settings_outlined},
     {"title": "Account Settings", "icon": Icons.lock_outline},
-    {"title": "Banner Settings", "icon": Icons.image_outlined, "adminOnly": true},
+    {
+      "title": "Banner Settings",
+      "icon": Icons.image_outlined,
+      "adminOnly": true,
+    },
     // {"title": "Communication Preferences", "icon": Icons.mail_outline},
     // {"title": "Addresses", "icon": Icons.location_on_outlined},
     {"title": "Favourite", "icon": Icons.star_border},
@@ -281,6 +285,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
       setState(() {
         profileData['personal'] = personalData;
+        profileData['about'] = {'description': result.bio};
         aboutController.text = result.bio;
         profileData['business'] = businessData;
         _avatarUrl = _imageUrl(result.avatarUrl);
@@ -793,7 +798,11 @@ class _ProfilePageState extends State<ProfilePage> {
             builder: (context, authService, child) {
               // 1. Check if current user is Admin
               // (Adjust this if your role field is named differently)
-              final isAdmin = authService.currentUser?.role?.toLowerCase().contains('admin') ?? false;
+              final isAdmin =
+                  authService.currentUser?.role?.toLowerCase().contains(
+                    'admin',
+                  ) ??
+                  false;
 
               // 2. Filter menus based on role
               final visibleMenus = profileMenus.where((menu) {
@@ -808,7 +817,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 itemBuilder: (context, index) {
                   final item = visibleMenus[index];
                   return buildProfileMenuItem(
-                    index: profileMenus.indexOf(item), 
+                    index: profileMenus.indexOf(item),
                     title: item["title"],
                     icon: item["icon"],
                   );
@@ -934,7 +943,9 @@ class _ProfilePageState extends State<ProfilePage> {
               margin: const EdgeInsets.symmetric(vertical: 2),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xffFFF9F3) : Colors.transparent,
+                color: isSelected
+                    ? const Color(0xffFFF9F3)
+                    : Colors.transparent,
                 border: Border(
                   left: BorderSide(
                     color: isSelected ? Colors.orange : Colors.transparent,
@@ -955,21 +966,25 @@ class _ProfilePageState extends State<ProfilePage> {
                       title,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                         color: isSelected ? Colors.orange : Colors.black87,
                       ),
                     ),
                   ),
                   // The arrow icon shown in your screenshot
                   Icon(
-                    _isAccountSettingsExpanded ? Icons.expand_more : Icons.chevron_right,
+                    _isAccountSettingsExpanded
+                        ? Icons.expand_more
+                        : Icons.chevron_right,
                     color: isSelected ? Colors.orange : Colors.grey.shade400,
                   ),
                 ],
               ),
             ),
           ),
-          
+
           // Sub-Items (Shown when expanded)
           if (_isAccountSettingsExpanded) ...[
             buildSubMenuItem(
@@ -1102,14 +1117,15 @@ class _ProfilePageState extends State<ProfilePage> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.only(left: 54, right: 16, top: 12, bottom: 12),
+        padding: const EdgeInsets.only(
+          left: 54,
+          right: 16,
+          top: 12,
+          bottom: 12,
+        ),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: Colors.grey.shade600,
-            ),
+            Icon(icon, size: 18, color: Colors.grey.shade600),
             const SizedBox(width: 12),
             Text(
               title,
@@ -1124,6 +1140,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+
   // RIGHT PROFILE CONTENT
   Widget buildProfileContent() {
     return Column(

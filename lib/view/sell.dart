@@ -784,6 +784,9 @@ class _SellPageState extends State<SellPage> {
 
       titleController.text = product.title;
       descriptionController.text = product.description;
+      // Status → Active checkbox
+      final status = (product.status ?? '').toString().trim().toLowerCase();
+      isActive = status == 'active';
       conditionController.text = product.condition;
       final topPrice = parsePrice(product.price) ?? 0;
       priceController.text = formatMoney(topPrice);
@@ -894,6 +897,7 @@ class _SellPageState extends State<SellPage> {
 
         telegramVisible = product.telegram.trim().isNotEmpty;
         viberVisible = product.viber.trim().isNotEmpty;
+        isActive = status == 'active';
       });
 
       for (final catId in List<int>.from(selectedCategoryIds)) {
