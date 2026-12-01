@@ -110,9 +110,7 @@ class CategoryNode {
     if (rawSubs is List) {
       for (final item in rawSubs) {
         if (item is Map) {
-          children.add(
-            CategoryNode.fromJson(Map<String, dynamic>.from(item)),
-          );
+          children.add(CategoryNode.fromJson(Map<String, dynamic>.from(item)));
         }
       }
     }
@@ -359,9 +357,7 @@ class ProductService {
       headers: {'Content-Type': 'application/json'},
     );
 
-    debugPrint(
-      'Get product failed: ${response.statusCode} - ${response.body}',
-    );
+    debugPrint('Get product failed: ${response.statusCode} - ${response.body}');
 
     if (response.statusCode == 200) {
       return SellProductModel.fromJson(jsonDecode(response.body));
@@ -404,7 +400,7 @@ class ProductService {
       return {
         'id': 0,
         'productId': 0,
-        'variantID': '',
+        'variantID': variant.variantId.isEmpty ? '' : variant.variantId,
         'quantity': variant.quantity,
         'price': variant.price.toString(),
         'discountPrice': (variant.discountPrice ?? 0).toString(),
@@ -677,7 +673,7 @@ class ProductService {
     debugPrint('========== UPDATE API REQUEST ==========');
     debugPrint('Method: ${request.method}');
     debugPrint('URL: $url');
-    debugPrint('Product: ${request.fields['product']}');
+    debugPrint('Product request: ${request.fields['product']}');
 
     try {
       late http.Response response;
@@ -810,9 +806,7 @@ class ProductService {
       );
 
       if (response.statusCode != 200) {
-        throw Exception(
-          'Failed to load subcategories: ${response.statusCode}',
-        );
+        throw Exception('Failed to load subcategories: ${response.statusCode}');
       }
 
       final decoded = jsonDecode(response.body);
@@ -833,7 +827,6 @@ class ProductService {
 
   // GET MAIN PRODUCT CATEGORIES (for sell form top-level list)
   // GET /api/Category/GetMainProductCategories
-  // Flat list with parentId. We expose only direct children of root.
   static const String _categoryUrl =
       'https://www.capital-sys.net/CKMMallAPI/api/Category/GetMainProductCategories';
 

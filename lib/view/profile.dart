@@ -335,6 +335,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
       setState(() {
         profileData['personal'] = personalData;
+        profileData['about'] = {'description': result.bio};
         aboutController.text = result.bio;
         profileData['business'] = businessData;
         _avatarUrl = _imageUrl(result.avatarUrl);
