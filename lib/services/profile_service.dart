@@ -410,8 +410,8 @@ class ProfileService {
       'https://www.capital-sys.net/CKMMallAPI/api/User/UpdateUserBio',
     );
 
-    final body = jsonEncode({'description': description});
-
+    final body = jsonEncode({'bio': description});
+    
     debugPrint('========== UPDATE BIO REQUEST ==========');
     debugPrint('Method: PATCH');
     debugPrint('URL: $url');
