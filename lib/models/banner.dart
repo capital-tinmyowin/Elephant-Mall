@@ -1,76 +1,59 @@
 class BannerModel {
-  final int bannerId;
-  final String title;
+  final int? bannerId; // Optional (null when creating a new banner before saving)
+  final String bannerTitle;
+  final String bannerImage; // This will hold the URL/path returned from the server
+  final String bannerLink;
   final String description;
-  final String imagePath;
-  final String? link;
-  final int sortOrder;
-  final bool isActive;
+  final int displayOrder;
+  final bool isActive; // 1 for true, 0 for false
+  final DateTime? startDate;
+  final DateTime? endDate;
 
   BannerModel({
-    required this.bannerId,
-    required this.title,
-    required this.description,
-    required this.imagePath,
-    this.link,
-    required this.sortOrder,
-    required this.isActive,
+    this.bannerId,
+    required this.bannerTitle,
+    required this.bannerImage,
+    required this.bannerLink,
+    this.description = '',
+    this.displayOrder = 1,
+    this.isActive = true,
+    this.startDate,
+    this.endDate,
   });
 
+  /// Used when parsing the GET All Banners response
   factory BannerModel.fromJson(Map<String, dynamic> json) {
     return BannerModel(
-      bannerId: json["bannerId"],
-      title: json["title"] ?? "",
-      description: json["description"] ?? "",
-      imagePath: json["imagePath"] ?? "",
-      link: json["link"],
-      sortOrder: json["sortOrder"] ?? 0,
-      isActive: json["isActive"] ?? true,
+      bannerId: json['id'] ?? json['bannerId'],
+      bannerTitle: json['bannerTitle'] ?? json['title'] ?? '',
+      bannerImage: json['bannerImage'] ?? json['imagePath'] ?? json['image'] ?? '',
+      bannerLink: json['bannerLink'] ?? json['link'] ?? '',
+      description: json['description'] ?? '',
+      displayOrder: json['displayOrder'] ?? 1,
+      isActive: json['isActive'] is bool 
+          ? json['isActive'] 
+          : (json['isActive'] == 1), // Handle if backend sends int
+      startDate: json['startDate'] != null ? DateTime.tryParse(json['startDate']) : null,
+      endDate: json['endDate'] != null ? DateTime.tryParse(json['endDate']) : null,
     );
+  }
+
+  /// Used when converting the model back to JSON (if ever needed)
+  Map<String, dynamic> toJson() {
+    return {
+      if (bannerId != null) 'id': bannerId,
+      'BannerTitle': bannerTitle,
+      'BannerLink': bannerLink,
+      'Description': description,
+      'DisplayOrder': displayOrder,
+      'IsActive': isActive,
+      'StartDate': startDate?.toIso8601String(),
+      'EndDate': endDate?.toIso8601String(),
+    };
   }
 
   @override
   String toString() {
-    return 'BannerModel(id:$bannerId, title:$title, image:$imagePath,desc: $description)';
+    return 'BannerModel(id: $bannerId, title: $bannerTitle, image: $bannerImage, link: $bannerLink)';
   }
 }
-
-// class Product {
-//   final int productCode;
-//   final String productName;
-//   final String description;
-//   final double price;
-//   final String imagePath; 
-//   final double rating;
-//   final int categoryId;
-//   final bool isActive;
-
-//   Product({
-//     required this.productCode,
-//     required this.productName,
-//     required this.description,
-//     required this.price,
-//     required this.imagePath,   
-//     required this.rating,
-//     required this.categoryId,
-//     required this.isActive,
-//   });
-
-//   factory Product.fromJson(Map<String, dynamic> json) {
-//     return Product(
-//       productCode: json["productCode"],
-//       productName: json["productName"] ?? "",
-//       description: json["description"] ?? "",
-//       price: (json["price"] as num).toDouble(),
-//       imagePath: json["imagePath"] ?? "",    
-//       rating: (json["rating"] as num).toDouble(),
-//       categoryId: json["categoryId"] ?? 0,
-//       isActive: json["isActive"] ?? true,
-//     );
-//   }
-
-//   @override
-//   String toString() {
-//     return 'Product(productCode:$productCode, productName:$productName, imagePath:$imagePath,rating:$rating)';
-//   }
-// }

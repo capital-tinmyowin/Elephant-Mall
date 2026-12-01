@@ -28,6 +28,27 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _avatarUrl;
   String? _coverUrl;
   bool _isLoadingProfile = false;
+  bool _isViewingChangePassword = false;
+  bool _isUpdatingPassword = false;
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  String? _currentPasswordError;
+  String? _newPasswordError;
+  String? _confirmPasswordError;
+  bool _isViewingBannerSettings = false;
+  bool _isUploadingBanner = false;
+  XFile? _selectedBannerImage;
+  final _bannerTitleController = TextEditingController();
+  final _bannerLinkController = TextEditingController();
+  final ImagePicker _bannerPicker = ImagePicker();
+  List<Map<String, dynamic>> _currentBanners = [];
+  // ADD THIS:
+  bool _isLoadingBanners = false;
+  int? _editingBannerId;
 
   // Profile data starts empty and is populated from the profile API.
   // About Me remains local and is intentionally not bound to the API.
@@ -170,6 +191,35 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final uri = GoRouterState.of(context).uri;
+      if (uri.queryParameters['tab'] == 'banner') {
+        final idParam = uri.queryParameters['bannerId'];
+
+        setState(() {
+          _isViewingBannerSettings = true;
+          _isViewingChangePassword = false;
+          _isAccountSettingsExpanded = false;
+          selectedMenu = 2;
+
+          // Set the ID
+          _editingBannerId = idParam != null ? int.tryParse(idParam) : null;
+
+          // Pre-fill from URL
+          if (uri.queryParameters['title'] != null) {
+            _bannerTitleController.text = Uri.decodeComponent(
+              uri.queryParameters['title']!,
+            );
+          }
+          if (uri.queryParameters['link'] != null) {
+            _bannerLinkController.text = Uri.decodeComponent(
+              uri.queryParameters['link']!,
+            );
+          }
+        });
+      }
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ensureAuthenticated();
     });
@@ -348,6 +398,9 @@ class _ProfilePageState extends State<ProfilePage> {
     businessTypeController.dispose();
     businessLocationController.dispose();
     businessDescriptionController.dispose();
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -565,7 +618,21 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 800;
-
+    final uri = GoRouterState.of(context).uri;
+    // if (uri.queryParameters['tab'] == 'banner' && !_isViewingBannerSettings) {
+    //   // Schedule the view switch after the frame is built to avoid setState errors
+    //   WidgetsBinding.instance.addPostFrameCallback((_) {
+    //     if (mounted) {
+    //       setState(() {
+    //         _isViewingBannerSettings = true;
+    //         _isViewingChangePassword = false;
+    //         _isAccountSettingsExpanded = false;
+    //         selectedMenu = 2; // Assuming Banner Settings is the 3rd item (index 2)
+    //       });
+    //       _loadBanners();
+    //     }
+    //   });
+    // }
     return Scaffold(
       backgroundColor: const Color(0xffFAFAFA),
       body: Column(
@@ -798,11 +865,19 @@ class _ProfilePageState extends State<ProfilePage> {
             builder: (context, authService, child) {
               // 1. Check if current user is Admin
               // (Adjust this if your role field is named differently)
-              final isAdmin =
-                  authService.currentUser?.role?.toLowerCase().contains(
-                    'admin',
-                  ) ??
-                  false;
+              // final isAdmin =
+              //     authService.currentUser?.role?.toLowerCase().contains(
+              //       'admin',
+              //     ) ??
+              //     false;
+              final roles =
+                  authService.currentUser?.role
+                      ?.split(',')
+                      .map((r) => r.trim().toLowerCase())
+                      .toList() ??
+                  [];
+
+              final isAdmin = roles.contains('admin');
 
               // 2. Filter menus based on role
               final visibleMenus = profileMenus.where((menu) {
@@ -937,6 +1012,7 @@ class _ProfilePageState extends State<ProfilePage> {
               setState(() {
                 selectedMenu = index;
                 _isAccountSettingsExpanded = !_isAccountSettingsExpanded;
+                _isViewingChangePassword = false;
               });
             },
             child: Container(
@@ -989,10 +1065,15 @@ class _ProfilePageState extends State<ProfilePage> {
           if (_isAccountSettingsExpanded) ...[
             buildSubMenuItem(
               title: "Change Password",
-              icon: Icons.key_outlined, // Or Icons.lock_reset
+              icon: Icons.key_outlined,
+              isActive: _isViewingChangePassword, // <-- PASS THE FLAG HERE
               onTap: () {
-                // TODO: Navigate to Change Password page
-                showUpdateMessage("Change Password page coming soon.");
+                setState(() {
+                  _isViewingChangePassword = true;
+                  _currentPasswordError = null;
+                  _newPasswordError = null;
+                  _confirmPasswordError = null;
+                });
               },
             ),
           ],
@@ -1005,7 +1086,14 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() {
           selectedMenu = index;
           _isAccountSettingsExpanded = false;
+          _isViewingChangePassword = false;
         });
+        if (title == "Profile") {
+          setState(() {
+            _isViewingChangePassword = false;
+          });
+          return;
+        }
         if (title == "Favourite") {
           if (currentUser == null) {
             print("❌ CURRENT USER IS NULL");
@@ -1065,9 +1153,11 @@ class _ProfilePageState extends State<ProfilePage> {
           return;
         }
         if (title == "Banner Settings") {
-          // TODO: Navigate to Banner Settings page
-          // context.go('/banner-settings');
-          showUpdateMessage("Banner Settings page coming soon.");
+          setState(() {
+            _isViewingBannerSettings = true;
+            _isViewingChangePassword = false;
+          });
+          _loadBanners(); // Fetch current banners
           return;
         }
       },
@@ -1113,6 +1203,7 @@ class _ProfilePageState extends State<ProfilePage> {
     required String title,
     required IconData icon,
     required VoidCallback onTap,
+    bool isActive = false,
   }) {
     return InkWell(
       onTap: onTap,
@@ -1125,14 +1216,20 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: Colors.grey.shade600),
+            Icon(
+              icon,
+              size: 18,
+              color: isActive ? Colors.orange : Colors.grey.shade600,
+            ),
             const SizedBox(width: 12),
             Text(
               title,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey.shade800,
-                fontWeight: FontWeight.w500,
+                color: isActive
+                    ? Colors.orange
+                    : Colors.grey.shade800, // <-- COLOR
+                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
               ),
             ),
           ],
@@ -1143,6 +1240,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // RIGHT PROFILE CONTENT
   Widget buildProfileContent() {
+    if (_isViewingChangePassword) {
+      return buildChangePasswordContent();
+    }
+    if (_isViewingBannerSettings) {
+      return buildBannerSettingsContent();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2043,18 +2146,26 @@ class _ProfilePageState extends State<ProfilePage> {
 
               // UPDATE
               ElevatedButton(
-                onPressed: onUpdate,
+                onPressed: _isUploadingBanner ? null : _uploadBanner,
                 style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(65, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  backgroundColor: Colors.orange,
+                  backgroundColor: const Color(0xFFC77C2E),
                   foregroundColor: Colors.white,
-                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text("Update", style: TextStyle(fontSize: 12)),
+                child: _isUploadingBanner
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(
+                        _editingBannerId != null
+                            ? "Update Banner"
+                            : "Upload Banner", // Dynamic text
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -2171,5 +2282,633 @@ class _ProfilePageState extends State<ProfilePage> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  Widget buildChangePasswordContent() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xffEEEEEE)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header with back button
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () =>
+                    setState(() => _isViewingChangePassword = false),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                "Change Password",
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 20),
+
+          // Fields
+          _buildPasswordField(
+            label: "Current Password",
+            controller: _currentPasswordController,
+            obscure: _obscureCurrent,
+            onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
+            errorText: _currentPasswordError,
+          ),
+          const SizedBox(height: 16),
+          _buildPasswordField(
+            label: "New Password",
+            controller: _newPasswordController,
+            obscure: _obscureNew,
+            onToggle: () => setState(() => _obscureNew = !_obscureNew),
+            errorText: _newPasswordError,
+          ),
+          const SizedBox(height: 16),
+          _buildPasswordField(
+            label: "Confirm New Password",
+            controller: _confirmPasswordController,
+            obscure: _obscureConfirm,
+            onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
+            errorText: _confirmPasswordError,
+          ),
+          const SizedBox(height: 30),
+
+          // Save Button
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _isUpdatingPassword ? null : _submitChangePassword,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: _isUpdatingPassword
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      "Update Password",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasswordField({
+    required String label,
+    required TextEditingController controller,
+    required bool obscure,
+    required VoidCallback onToggle,
+    String? errorText,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscure,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.lock_outline),
+        suffixIcon: IconButton(
+          icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+          onPressed: onToggle,
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        errorText: errorText,
+        errorMaxLines: 2,
+      ),
+    );
+  }
+
+  Future<void> _submitChangePassword() async {
+    final current = _currentPasswordController.text.trim();
+    final newPass = _newPasswordController.text.trim();
+    final confirm = _confirmPasswordController.text.trim();
+
+    // 1. Reset all errors first
+    setState(() {
+      _currentPasswordError = null;
+      _newPasswordError = null;
+      _confirmPasswordError = null;
+    });
+
+    bool hasError = false;
+
+    // 2. Validate Current Password
+    if (current.isEmpty) {
+      setState(() => _currentPasswordError = "Current password is required");
+      hasError = true;
+    }
+
+    // 3. Validate New Password (Same rules as Register/Login)
+    if (newPass.isEmpty) {
+      setState(() => _newPasswordError = "New password is required");
+      hasError = true;
+    } else {
+      if (newPass.length < 6) {
+        setState(
+          () => _newPasswordError = "Password must be at least 6 characters",
+        );
+        hasError = true;
+      } else if (!RegExp(r'[0-9]').hasMatch(newPass)) {
+        setState(
+          () => _newPasswordError = "Password must include at least one digit",
+        );
+        hasError = true;
+      } else if (!RegExp(r'[a-z]').hasMatch(newPass)) {
+        setState(
+          () => _newPasswordError =
+              "Password must include at least one lowercase letter",
+        );
+        hasError = true;
+      } else if (!RegExp(r'[A-Z]').hasMatch(newPass)) {
+        setState(
+          () => _newPasswordError =
+              "Password must include at least one uppercase letter",
+        );
+        hasError = true;
+      } else if (!RegExp(r'[!@#\$&*~]').hasMatch(newPass)) {
+        setState(
+          () => _newPasswordError =
+              "Password must include at least one special character (!@#\$&*~)",
+        );
+        hasError = true;
+      } else if (current == newPass) {
+        setState(
+          () => _newPasswordError =
+              "New password cannot be the same as current password",
+        );
+        hasError = true;
+      }
+    }
+
+    // 4. Validate Confirm Password
+    if (confirm.isEmpty) {
+      setState(
+        () => _confirmPasswordError = "Please confirm your new password",
+      );
+      hasError = true;
+    } else if (newPass != confirm) {
+      setState(() => _confirmPasswordError = "Passwords do not match");
+      hasError = true;
+    }
+
+    // 5. Stop if there are validation errors
+    if (hasError) return;
+
+    // 6. Show loading state and call API
+    setState(() => _isUpdatingPassword = true);
+
+    try {
+      final authService = context.read<AuthService>();
+      final success = await ProfileService(authService: authService)
+          .changePassword(
+            currentPassword: current,
+            newPassword: newPass,
+            confirmPassword: confirm,
+          );
+
+      if (!mounted) return;
+
+      if (success) {
+        _currentPasswordController.clear();
+        _newPasswordController.clear();
+        _confirmPasswordController.clear();
+
+        setState(() {
+          _isUpdatingPassword = false;
+          _isViewingChangePassword = false;
+        });
+
+        showUpdateMessage("Password updated successfully.");
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUpdatingPassword = false);
+
+      // 7. Show backend errors on the current password field if applicable
+      String errorMessage = e.toString().replaceAll('Exception: ', '');
+      String lowerError = errorMessage.toLowerCase();
+
+      if (lowerError.contains('current password') ||
+          lowerError.contains('incorrect') ||
+          lowerError.contains('wrong')) {
+        setState(() => _currentPasswordError = errorMessage);
+      } else {
+        showUpdateMessage(errorMessage);
+      }
+    }
+  }
+
+  Future<void> _loadBanners() async {
+    setState(() => _isLoadingBanners = true);
+    final auth = context.read<AuthService>();
+    try {
+      final banners = await ProfileService(authService: auth).getBanners();
+      if (!mounted) return;
+      setState(() {
+        _currentBanners = banners
+            .map(
+              (b) => {
+                'bannerId': b.bannerId,
+                'imagePath': b.bannerImage,
+                'title': b.bannerTitle,
+                'link': b.bannerLink,
+              },
+            )
+            .toList();
+
+        // If editing, prefill the fields
+        if (_currentBanners.isNotEmpty) {
+          final first = _currentBanners.first;
+          _bannerTitleController.text = (first['title'] ?? '').toString();
+          _bannerLinkController.text = (first['link'] ?? '').toString();
+          // If they came from the Home page, ensure we have the correct ID
+          _editingBannerId ??= first['bannerId'] as int?;
+        }
+
+        _isLoadingBanners = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoadingBanners = false);
+      showUpdateMessage("Failed to load banners: $e");
+    }
+  }
+
+  Future<void> _uploadBanner() async {
+    final title = _bannerTitleController.text.trim();
+    final link = _bannerLinkController.text.trim();
+
+    if (title.isEmpty) {
+      showUpdateMessage("Please enter a Banner Title.");
+      return;
+    }
+
+    final isUpdate = _editingBannerId != null;
+
+    if (!isUpdate && _selectedBannerImage == null) {
+      showUpdateMessage("Please select an image first.");
+      return;
+    }
+
+    setState(() => _isUploadingBanner = true);
+
+    final auth = context.read<AuthService>();
+    final service = ProfileService(authService: auth);
+
+    bool success = false;
+
+    if (isUpdate) {
+      success = await service.updateBanner(
+        bannerId: _editingBannerId!,
+        image: _selectedBannerImage,
+        title: title,
+        link: link,
+      );
+    } else {
+      success = await service.insertBanner(
+        image: _selectedBannerImage!,
+        title: title,
+        link: link,
+      );
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      _isUploadingBanner = false;
+      if (success) _selectedBannerImage = null;
+    });
+
+    if (success) {
+      showUpdateMessage(
+        isUpdate
+            ? "Banner updated successfully."
+            : "Banner inserted successfully.",
+      );
+      _bannerTitleController.clear();
+      _bannerLinkController.clear();
+      if (mounted) context.go('/');
+    } else {
+      showUpdateMessage("Failed to save banner. Check console for details.");
+    }
+  }
+
+  Widget buildBannerSettingsContent() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xffEEEEEE)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // HEADER
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  setState(() {
+                    _isViewingBannerSettings = false;
+                  });
+                  // Go back to profile view URL
+                  context.go('/profile');
+                },
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                "Banner Settings",
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 20),
+
+          // UPLOAD SECTION
+          const Text(
+            "Upload New Banner",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+
+          // Image preview / picker
+          GestureDetector(
+            onTap: _pickBannerImage,
+            child: Container(
+              height: 200,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _selectedBannerImage != null
+                      ? Colors.orange
+                      : Colors.grey.shade300,
+                  width: 2,
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: _selectedBannerImage != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        _selectedBannerImage!.path,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 48,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "Click to select image",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey.shade600,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          "JPG, PNG — recommended 1920×600",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Title + link (optional)
+          buildInput(
+            "Banner Title (Optional)",
+            _bannerTitleController,
+            Icons.title,
+          ),
+          buildInput(
+            "Banner Link (e.g., /sale)",
+            _bannerLinkController,
+            Icons.link,
+          ),
+
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: _isUploadingBanner ? null : _uploadBanner,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFC77C2E),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: _isUploadingBanner
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.upload),
+              label: Text(
+                _isUploadingBanner
+                    ? "Saving..."
+                    : (_editingBannerId != null
+                          ? "Update Banner"
+                          : "Upload Banner"), // Dynamic text
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 30),
+          const Divider(),
+          const SizedBox(height: 20),
+
+          // CURRENT BANNERS LIST
+          const Text(
+            "Current Banners",
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+
+          if (_isLoadingBanners)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else if (_currentBanners.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                "No banners uploaded yet.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade600),
+              ),
+            )
+          else
+            ..._currentBanners.map((b) {
+              final imgUrl = b['imagePath']?.toString() ?? '';
+              final title = b['title']?.toString() ?? 'Untitled';
+              final link = b['link']?.toString() ?? '—';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 100,
+                        height: 60,
+                        color: Colors.grey.shade100,
+                        child: imgUrl.isNotEmpty
+                            ? Image.network(
+                                imgUrl.startsWith('http')
+                                    ? imgUrl
+                                    : 'https://www.capital-sys.net/CKMMallAPI/$imgUrl',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.image_not_supported,
+                                  color: Colors.grey,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.image_not_supported,
+                                color: Colors.grey,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.link,
+                                size: 12,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  link,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickBannerImage() async {
+    try {
+      final XFile? image = await _bannerPicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1920,
+        maxHeight: 800,
+      );
+      if (image != null) {
+        setState(() => _selectedBannerImage = image);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      showUpdateMessage("Unable to select image: $e");
+    }
   }
 }
