@@ -102,6 +102,7 @@ class AuthService extends ChangeNotifier {
     _stopSessionHeartbeat();
     super.dispose();
   }
+
   // ============= REGISTER =============
   Future<bool> register(
     String fullName,
@@ -142,7 +143,9 @@ class AuthService extends ChangeNotifier {
         if (isSuccess) {
           _token = data['token'];
           final rawRole = data['name'] ?? data['userName'];
-          final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+          final parsedRole = rawRole is List
+              ? rawRole.join(', ')
+              : rawRole?.toString();
           _currentUser = User(
             id: userId is int ? userId : int.tryParse(userId.toString()) ?? 0,
             username: data['userName'] ?? generatedUsername,
@@ -180,7 +183,7 @@ class AuthService extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
-    
+
     try {
       final response = await _client
           .post(
@@ -212,7 +215,9 @@ class AuthService extends ChangeNotifier {
 
         if (isSuccess) {
           final rawRole = data['name'] ?? data['userName'];
-          final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+          final parsedRole = rawRole is List
+              ? rawRole.join(', ')
+              : rawRole?.toString();
           _currentUser = User(
             id: loginId is int
                 ? loginId
@@ -226,7 +231,10 @@ class AuthService extends ChangeNotifier {
           await prefs.setBool(_kLoggedInKey, true);
           await prefs.setInt(_kUserIdKey, _currentUser!.id);
           await prefs.setString(_kUserEmailKey, email);
-          await prefs.setString('user_role', parsedRole ?? ''); // Always save, even if empty
+          await prefs.setString(
+            'user_role',
+            parsedRole ?? '',
+          ); // Always save, even if empty
           await prefs.setString('user_name', data['name'] ?? '');
           if (_authCookie != null) {
             await prefs.setString(_kAuthCookieKey, _authCookie!);
@@ -318,6 +326,7 @@ class AuthService extends ChangeNotifier {
     debugPrint('[AuthService] Session expired — auto logout');
     await _doLogout(notifyBackend: false);
   }
+
   Future<void> _handleSessionExpired() => handleSessionExpired();
 
   // ============= FAVORITES =============
@@ -586,6 +595,7 @@ class AuthService extends ChangeNotifier {
       return false;
     }
   }
+
   Future<void> _syncUserRoleFromProfile() async {
     if (_currentUser == null) return;
 
@@ -599,25 +609,37 @@ class AuthService extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        
+        String? parsedRole;
         // The profile response has "name": "Administrator"
-        final rawRole = data['name'] ?? data['role'] ?? data['userName'];
-        final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+        final rawRole = data['role'];
+        if (rawRole is List) {
+          parsedRole = rawRole.join(', ').trim();
+        } else if (rawRole is String && rawRole.trim().isNotEmpty) {
+          parsedRole = rawRole.trim();
+        } else {
+          // Fallback to 'name' ONLY if it's a real string
+          final rawName = data['name'];
+          if (rawName is String && rawName.trim().isNotEmpty) {
+            parsedRole = rawName.trim();
+          }
+        }
         final userName = data['name'] ?? data['userName'] ?? '';
-
+        final effectiveRole = (parsedRole == null || parsedRole.isEmpty)
+        ? _currentUser!.role           // keep whatever we had
+        : parsedRole;
         _currentUser = User(
           id: _currentUser!.id,
           username: _currentUser!.username,
           email: _currentUser!.email,
           fullName: userName,
-          role: parsedRole, // Now it will be "Administrator"
+          role: effectiveRole // Now it will be "Administrator"
         );
 
         // Save the new role to prefs
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_role', parsedRole ?? '');
+        await prefs.setString('user_role', effectiveRole  ?? '');
         await prefs.setString('user_name', userName);
-        
+        debugPrint('[_syncUserRoleFromProfile] role = $effectiveRole');
         notifyListeners();
       }
     } catch (e) {

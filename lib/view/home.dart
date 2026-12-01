@@ -182,9 +182,14 @@ class _HomePageState extends State<HomePage> {
                         if (isMobile) ...[buildPromotions(), sectionGap],
                         if (auth.isLoggedIn &&
                             recommendedProducts.isNotEmpty) ...[
-                          buildTitle("RECOMMENDED FOR YOU", onViewAll: () {
-                              context.go('/foryou'); // or wherever you want to go
-                            },),
+                          buildTitle(
+                            "RECOMMENDED FOR YOU",
+                            onViewAll: () {
+                              context.go(
+                                '/foryou',
+                              ); // or wherever you want to go
+                            },
+                          ),
                           sectionGap,
                           buildRecommendedProducts(),
                           sectionGap, // Add some space before the next section
@@ -263,6 +268,22 @@ class _HomePageState extends State<HomePage> {
   Widget buildHero() {
     final width = MediaQuery.of(context).size.width;
     final isMobile = width < 600;
+    final auth = Provider.of<AuthService>(context, listen: false);
+    final isAdmin =
+        auth.currentUser?.role?.toLowerCase().contains('admin') ?? false;
+
+    if (banners.isEmpty) {
+      return const SizedBox(
+        height: 250,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final banner = banners.first;
+    final rawPath = banner.bannerImage?.toString() ?? '';
+    final bannerUrl = rawPath.startsWith('http')
+        ? rawPath
+        : 'https://www.capital-sys.net/CKMMallAPI/$rawPath';
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -275,8 +296,8 @@ class _HomePageState extends State<HomePage> {
             fit: StackFit.expand,
             children: [
               // SINGLE BANNER IMAGE
-              Image.asset(
-                'assets/YangonSummerSunsetStyle.png',
+              Image.network(
+                bannerUrl, // dynamic
                 fit: BoxFit.cover,
                 alignment: const Alignment(0, -0.3),
                 errorBuilder: (context, error, stackTrace) {
@@ -289,7 +310,49 @@ class _HomePageState extends State<HomePage> {
 
               // DARK OVERLAY
               Container(color: Colors.black.withValues(alpha: 0.25)),
+              if (isAdmin)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.9),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                    onPressed: () {
+                      if (banners.isNotEmpty &&
+                          banners.first.bannerId != null) {
+                        // UPDATE MODE
+                        final b = banners.first;
+                        final title = Uri.encodeComponent(b.bannerTitle ?? '');
+                        final link = Uri.encodeComponent(b.bannerLink ?? '');
 
+                        // Pass bannerId, title, and link in the URL
+                        context.go(
+                          '/profile?tab=banner&bannerId=${b.bannerId}&title=$title&link=$link',
+                        );
+                      } else {
+                        // INSERT MODE
+                        context.go('/profile?tab=banner');
+                      }
+                    },
+                    icon: const Icon(Icons.edit, size: 16),
+                    label: const Text(
+                      "Edit",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               // TEXT
               // Positioned(
               //   left: isMobile ? 15 : 40,
@@ -396,7 +459,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-   Widget buildTitle(String text, {VoidCallback? onViewAll}) {
+  Widget buildTitle(String text, {VoidCallback? onViewAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

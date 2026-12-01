@@ -18,18 +18,18 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
-    final rawRole = json['name'] ?? json['role'];
+    final rawRole = json['role'] ?? json['name'];
     String? parsedRole;
     if (rawRole is List) {
       parsedRole = rawRole.join(', ');
-    } else if (rawRole != null) {
-      parsedRole = rawRole.toString();
+    } else if (rawRole != null && rawRole.toString().trim().isNotEmpty) {
+    parsedRole = rawRole.toString().trim();
     }
     return User(
       id: json['id'] ?? 0,
       username: json['username'] ?? '',
       email: json['email'] ?? '',
-      fullName: json['fullName'],
+      fullName: json['fullName'] ?? json['name'],
       role: parsedRole,
       // avatarUrl: json['avatarUrl'],
       // createdDate: json['createdDate'] != null

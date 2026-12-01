@@ -87,7 +87,12 @@ class _CommonHeaderState extends State<CommonHeader> {
                               ),
                               _menuItem(context, "SALE", const SalePage()),
                               _menuItem(context, "NEW IN", const NewInPage()),
-                              if(isLoggedIn)_menuItem(context, "FOR YOU", const RecommendedPage()),
+                              if (isLoggedIn)
+                                _menuItem(
+                                  context,
+                                  "FOR YOU",
+                                  const RecommendedPage(),
+                                ),
                               // _menuItem(
                               //   context,
                               //   "ABOUT US",
@@ -123,7 +128,7 @@ class _CommonHeaderState extends State<CommonHeader> {
                         textAlignVertical: TextAlignVertical.center,
                         onSubmitted: (value) {
                           if (value.trim().isNotEmpty) {
-                            //  CALL THE API HERE 
+                            //  CALL THE API HERE
                             final authService = Provider.of<AuthService>(
                               context,
                               listen: false,
@@ -160,6 +165,8 @@ class _CommonHeaderState extends State<CommonHeader> {
                               relatedPage = 'NewIn';
                             } else if (currentPath == '/favourites') {
                               relatedPage = 'Favorites';
+                            } else if (currentPath == '/foryou') {
+                              relatedPage = 'ForYou';
                             }
 
                             _searchController.clear();
@@ -220,21 +227,20 @@ class _CommonHeaderState extends State<CommonHeader> {
                     ),
 
                     const SizedBox(width: 10),
-                            if (!isLoggedIn)
-                              GestureDetector(
-                                onTap: () => context.go('/login'),
-                                child: const Text(
-                                  "Sign In",
-                                  style: TextStyle(
-                                    color: Color(0xff2f6b2f),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(width: 10),
-                            // PROFILE BUTTON - Shows Login/Logout based on state
-                            if (isLoggedIn) _buildProfileButton(context, true),
-                          
+                    if (!isLoggedIn)
+                      GestureDetector(
+                        onTap: () => context.go('/login'),
+                        child: const Text(
+                          "Sign In",
+                          style: TextStyle(
+                            color: Color(0xff2f6b2f),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 10),
+                    // PROFILE BUTTON - Shows Login/Logout based on state
+                    if (isLoggedIn) _buildProfileButton(context, true),
                   ],
                 ),
               ),
@@ -254,8 +260,13 @@ class _CommonHeaderState extends State<CommonHeader> {
                       _menuItem(context, "CATEGORIES", const CategoryPage()),
                       _menuItem(context, "SALE", const SalePage()),
                       _menuItem(context, "NEW IN", const NewInPage()),
-                      _menuItem(context, "MY FAVOURITES", const MyFavouritePage()),
-                      if(isLoggedIn)_menuItem(context, "FOR YOU", const RecommendedPage()),
+                      _menuItem(
+                        context,
+                        "MY FAVOURITES",
+                        const MyFavouritePage(),
+                      ),
+                      if (isLoggedIn)
+                        _menuItem(context, "FOR YOU", const RecommendedPage()),
                       // _menuItem(context, "ABOUT US", const NewSellerPage()),
                     ],
                   ),

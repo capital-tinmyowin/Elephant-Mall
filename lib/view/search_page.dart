@@ -134,7 +134,7 @@ class _SearchPageState extends State<SearchPage> {
         });
       } else {
         setState(() {
-          _error = 'Unable to fetch search results.';
+          _error = 'Unable to fetch search results for "${widget.query}".';
           _isLoading = false;
         });
       }
