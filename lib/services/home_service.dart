@@ -72,46 +72,46 @@ class HomeService {
       'https://www.capital-sys.net/CKMMallAPI/api/Trending/GetTrendingCategories';
 
   Future<List<BannerModel>> getBanners() async {
-    final List jsonData = [
-      {
-        "bannerId": 1,
-        "title": "YANGON SUMMER HEATWAVE SAVINGS!",
-        "description": "Cool styles for Yangon’s hottest days.",
-        "imagePath": "assets/home.png",
-        "link": "/sale",
-        "sortOrder": 1,
-        "isActive": true,
-      },
+    final url = Uri.parse(
+      'https://www.capital-sys.net/CKMMallAPI/api/HomeBanner/GetAllBanners',
+    );
 
-      // {
-      //   "bannerId":2,
-      //   "title":"NEW ARRIVALS",
-      //   "description":"Discover latest fashion trends.",
-      //   "imagePath":"assets/home1.png",
-      //   "link":"/products/new",
-      //   "sortOrder":2,
-      //   "isActive":true
-      // },
-      // {
-      //   "bannerId":3,
-      //   "title":"BIG SALE 50% OFF",
-      //   "description":"Don’t miss the best deals.",
-      //   "imagePath":"assets/promotion-banner.png",
-      //   "link":"/promotion",
-      //   "sortOrder":3,
-      //   "isActive":true
-      // },
-      // {
-      //   "bannerId":4,
-      //   "title":"NEW ARRIVALS",
-      //   "description":"Discover latest fashion trends.",
-      //   "imagePath":"assets/promotion-banner2.png",
-      //   "link":"/products/new",
-      //   "sortOrder":2,
-      //   "isActive":true
-      // },
-    ];
-    return jsonData.map((e) => BannerModel.fromJson(e)).toList();
+    try {
+      http.Response response;
+      if (kIsWeb) {
+        final client = BrowserClient()..withCredentials = true;
+        try {
+          response = await client.get(
+            url,
+            headers: {'Accept': 'application/json'},
+          );
+        } finally {
+          client.close();
+        }
+      } else {
+        final client = http.Client();
+        try {
+          response = await client.get(url, headers: {'Accept': 'application/json'});
+        } finally {
+          client.close();
+        }
+      }
+
+      debugPrint('GET BANNERS STATUS: ${response.statusCode}');
+      debugPrint('GET BANNERS BODY: ${response.body}');
+
+      if (response.statusCode != 200) return [];
+
+      final dynamic data = jsonDecode(response.body);
+      final List<dynamic> list = data is List ? data : (data['data'] ?? []);
+
+      // USE THE UPDATED FROMJSON FACTORY
+      return list.map((json) => BannerModel.fromJson(json)).toList();
+    } catch (e) {
+      debugPrint('GET BANNERS ERROR: $e');
+      // DO NOT return a mock list here if you want to see real errors
+      return []; 
+    }
   }
 
   // Future<List<Category>> getCategories() async {

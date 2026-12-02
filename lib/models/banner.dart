@@ -1,7 +1,9 @@
 class BannerModel {
-  final int? bannerId; // Optional (null when creating a new banner before saving)
+  final int?
+  bannerId; // Optional (null when creating a new banner before saving)
   final String bannerTitle;
-  final String bannerImage; // This will hold the URL/path returned from the server
+  final String
+  bannerImage; // This will hold the URL/path returned from the server
   final String bannerLink;
   final String description;
   final int displayOrder;
@@ -26,15 +28,27 @@ class BannerModel {
     return BannerModel(
       bannerId: json['id'] ?? json['bannerId'],
       bannerTitle: json['bannerTitle'] ?? json['title'] ?? '',
-      bannerImage: json['bannerImage'] ?? json['imagePath'] ?? json['image'] ?? '',
+
+      // ADD 'bannerImageUrl' HERE
+      bannerImage:
+          json['bannerImageUrl'] ??
+          json['bannerImage'] ??
+          json['imagePath'] ??
+          json['image'] ??
+          '',
+
       bannerLink: json['bannerLink'] ?? json['link'] ?? '',
       description: json['description'] ?? '',
       displayOrder: json['displayOrder'] ?? 1,
-      isActive: json['isActive'] is bool 
-          ? json['isActive'] 
-          : (json['isActive'] == 1), // Handle if backend sends int
-      startDate: json['startDate'] != null ? DateTime.tryParse(json['startDate']) : null,
-      endDate: json['endDate'] != null ? DateTime.tryParse(json['endDate']) : null,
+      isActive: json['isActive'] is bool
+          ? json['isActive']
+          : (json['isActive'] == 1),
+      startDate: json['startDate'] != null
+          ? DateTime.tryParse(json['startDate'])
+          : null,
+      endDate: json['endDate'] != null
+          ? DateTime.tryParse(json['endDate'])
+          : null,
     );
   }
 
