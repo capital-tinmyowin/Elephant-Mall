@@ -199,7 +199,6 @@ class _VariantDialogState extends State<_VariantDialog> {
       return;
     }
 
-    // Use parsePrice so commas are stripped
     final price = parsePrice(variantpriceController.text);
     final quantity = int.tryParse(variantqtyController.text.trim());
 
@@ -213,6 +212,16 @@ class _VariantDialogState extends State<_VariantDialog> {
     }
 
     if (discountPriceText.isNotEmpty && discountPrice == null) {
+      return;
+    }
+
+    // Variant discount must be less than variant price
+    if (discountPrice != null && discountPrice >= price) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Discount price must be less than price.'),
+        ),
+      );
       return;
     }
 
@@ -340,21 +349,34 @@ class _VariantDialogState extends State<_VariantDialog> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-
                           inputFormatters: [ThousandsSeparatorInputFormatter()],
-
                           decoration: const InputDecoration(
                             labelText: "Discount Price",
                             suffixText: "Ks",
                             border: OutlineInputBorder(),
                           ),
+                          validator: (value) {
+                            if (!enableDiscountPrice) return null;
 
-                          validator: (value) => discountPriceValidator(
-                            value,
-                            enabled: enableDiscountPrice,
-                          ),
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Enter discount price';
+                            }
+
+                            final disc = parsePrice(value);
+                            if (disc == null) {
+                              return 'Invalid price';
+                            }
+
+                            final main = parsePrice(
+                              variantpriceController.text,
+                            );
+                            if (main != null && disc >= main) {
+                              return 'Discount price must be less than price.';
+                            }
+
+                            return null;
+                          },
                         ),
-
                         Row(
                           children: [
                             Checkbox(
@@ -521,6 +543,7 @@ class _SellPageState extends State<SellPage> {
   String? phoneError;
   String? messengerError;
   String? categoryError;
+  String? discountPriceError;
 
   final ProductService productService = ProductService();
   @override
@@ -2433,6 +2456,7 @@ class _SellPageState extends State<SellPage> {
                     inputFormatters: [ThousandsSeparatorInputFormatter()],
                     decoration: InputDecoration(
                       labelText: "Discount Price",
+                      errorText: discountPriceError,
                       suffixText: "Ks",
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -2995,6 +3019,7 @@ class _SellPageState extends State<SellPage> {
                       priceError = null;
                       skuError = null;
                       qtyError = null;
+                      discountPriceError = null;
                       phoneError = null;
                       messengerError = null;
                       categoryError = null;
@@ -3077,7 +3102,6 @@ class _SellPageState extends State<SellPage> {
                       return;
                     }
 
-                    // Main form price only (no variants → simple product)
                     if (variants.isEmpty) {
                       final priceErr = priceValidator(priceController.text);
                       if (priceErr != null) {
@@ -3091,14 +3115,25 @@ class _SellPageState extends State<SellPage> {
                           enabled: true,
                         );
                         if (discountErr != null) {
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text(discountErr)));
+                          setState(() => discountPriceError = discountErr);
+                          return;
+                        }
+
+                        final mainPrice = parsePrice(priceController.text);
+                        final discPrice = parsePrice(
+                          discountPriceController.text,
+                        );
+                        if (mainPrice != null &&
+                            discPrice != null &&
+                            discPrice >= mainPrice) {
+                          setState(() {
+                            discountPriceError =
+                                'Discount price must be less than price.';
+                          });
                           return;
                         }
                       }
                     }
-
                     // if (locationController.text.trim().isEmpty) {
                     //   ScaffoldMessenger.of(context).showSnackBar(
                     //     const SnackBar(content: Text('Location is required.')),
@@ -3425,6 +3460,7 @@ class _SellPageState extends State<SellPage> {
                       descriptionController.clear();
                       conditionController.clear();
                       priceController.clear();
+                      discountPriceController.clear();
                       skuController.clear();
                       qtyController.clear();
                       phoneController.clear();
