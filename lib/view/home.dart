@@ -92,7 +92,9 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
       setState(() {
-        banners = result[0] as List<BannerModel>;
+        final fetchedBanners = result[0] as List<BannerModel>;
+        fetchedBanners.sort((a, b) => (b.bannerId ?? 0).compareTo(a.bannerId ?? 0));
+        banners = fetchedBanners;
         categories = result[1] as List<Category>;
         products = result[2] as List<Product>;
         promos = result[3] as List<Promo>;
