@@ -883,7 +883,7 @@ class ProfileService {
           bannerId: json['id'] ?? json['bannerId'] ?? 1, // fallback to 1 if null
           bannerTitle: json['bannerTitle'] ?? json['title'] ?? '',
           bannerLink: json['bannerLink'] ?? json['link'] ?? '',
-          bannerImage: json['bannerImage'] ?? json['imagePath'] ?? '',
+          bannerImage: json['bannerImageUrl'] ?? json['bannerImage'] ?? json['imagePath'] ?? '',
         );
       }).toList();
     } catch (e) {

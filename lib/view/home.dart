@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data' show Uint8List;
 import 'package:elephant_mall/models/product.dart';
 import 'package:elephant_mall/services/Category_service.dart';
 import 'package:elephant_mall/services/auth_service.dart';
@@ -8,7 +9,10 @@ import 'package:elephant_mall/view/common/loading_widget.dart';
 import 'package:elephant_mall/view/new_in.dart';
 import 'package:elephant_mall/view/sale.dart';
 import 'package:elephant_mall/widgets/app_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:go_router/go_router.dart';
+import 'package:http/browser_client.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -93,7 +97,9 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         final fetchedBanners = result[0] as List<BannerModel>;
-        fetchedBanners.sort((a, b) => (b.bannerId ?? 0).compareTo(a.bannerId ?? 0));
+        fetchedBanners.sort(
+          (a, b) => (b.bannerId ?? 0).compareTo(a.bannerId ?? 0),
+        );
         banners = fetchedBanners;
         categories = result[1] as List<Category>;
         products = result[2] as List<Product>;
@@ -282,11 +288,12 @@ class _HomePageState extends State<HomePage> {
     }
 
     final banner = banners.first;
-    final rawPath = banner.bannerImage?.toString() ?? '';
+    final rawPath = banner.bannerImage.trim();
+    // debugPrint('RAW BANNER PATH: "$rawPath"');
     final bannerUrl = rawPath.startsWith('http')
-        ? rawPath
+        ? rawPath // It's a full URL from the API, use as-is
         : 'https://www.capital-sys.net/CKMMallAPI/$rawPath';
-
+    // debugPrint('FINAL BANNER URL: "$bannerUrl"');
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: SizedBox(
@@ -298,17 +305,29 @@ class _HomePageState extends State<HomePage> {
             fit: StackFit.expand,
             children: [
               // SINGLE BANNER IMAGE
-              Image.network(
-                bannerUrl, // dynamic
-                fit: BoxFit.cover,
-                alignment: const Alignment(0, -0.3),
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: Colors.grey.shade300,
-                    child: const Icon(Icons.image_not_supported, size: 40),
-                  );
-                },
-              ),
+              bannerUrl.isNotEmpty
+                  ? Image.network(
+                      bannerUrl,
+                      fit: BoxFit.cover,
+                      // alignment: const Alignment(0, -0.3),
+                      // ADD THIS LINE:
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: Colors.grey.shade300,
+                          child: const Icon(
+                            Icons.image_not_supported,
+                            size: 40,
+                          ),
+                        );
+                      },
+                    )
+                  : Container(
+                      color: Colors.grey.shade300,
+                      child: const Center(
+                        child: Text("No banner image provided"),
+                      ),
+                    ),
 
               // DARK OVERLAY
               Container(color: Colors.black.withValues(alpha: 0.25)),
@@ -1233,6 +1252,21 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
+  }
+
+  Future<Uint8List?> _fetchAuthenticatedImage(String url) async {
+    try {
+      final client = kIsWeb
+          ? (BrowserClient()..withCredentials = true)
+          : http.Client();
+      final response = await client.get(Uri.parse(url));
+      if (response.statusCode == 200) {
+        return response.bodyBytes;
+      }
+    } catch (e) {
+      debugPrint('Image fetch error: $e');
+    }
+    return null;
   }
 
   Widget buildRecommendedProducts() {
