@@ -2408,6 +2408,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _submitChangePassword() async {
+    FocusScope.of(context).unfocus();
     final current = _currentPasswordController.text.trim();
     final newPass = _newPasswordController.text.trim();
     final confirm = _confirmPasswordController.text.trim();
@@ -2431,8 +2432,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (newPass.isEmpty) {
       setState(() => _newPasswordError = "New password is required");
       hasError = true;
-    } else {
-      if (newPass.length < 6) {
+    } else if (newPass.length < 6) {
         setState(
           () => _newPasswordError = "Password must be at least 6 characters",
         );
@@ -2466,7 +2466,6 @@ class _ProfilePageState extends State<ProfilePage> {
               "New password cannot be the same as current password",
         );
         hasError = true;
-      }
     }
 
     // 4. Validate Confirm Password
@@ -2533,6 +2532,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final banners = await ProfileService(authService: auth).getBanners();
       if (!mounted) return;
+      banners.sort((a, b) => (b.bannerId ?? 0).compareTo(a.bannerId ?? 0));
       setState(() {
         _currentBanners = banners
             .map(
@@ -2546,7 +2546,7 @@ class _ProfilePageState extends State<ProfilePage> {
             .toList();
 
         // If editing, prefill the fields
-        if (_currentBanners.isNotEmpty) {
+        if (_currentBanners.isNotEmpty && _editingBannerId == null) {
           final first = _currentBanners.first;
           _bannerTitleController.text = (first['title'] ?? '').toString();
           _bannerLinkController.text = (first['link'] ?? '').toString();
