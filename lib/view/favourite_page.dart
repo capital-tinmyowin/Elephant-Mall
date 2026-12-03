@@ -962,7 +962,7 @@ class _MyFavouritePageState extends State<MyFavouritePage> {
                 children: [
                   // Price
                   Text(
-                    '\$${product.price.toStringAsFixed(2)}',
+                    '\MMK${product.price.toStringAsFixed(2)}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: isMobile ? 11 : 14,

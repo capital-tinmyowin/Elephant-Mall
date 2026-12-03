@@ -2391,8 +2391,12 @@ class _ProfilePageState extends State<ProfilePage> {
     String? errorText,
   }) {
     return TextField(
+      // ADD A UNIQUE KEY HERE
+      key: ValueKey(label),
       controller: controller,
       obscureText: obscure,
+      // Helps the user jump to the next field
+      textInputAction: TextInputAction.next,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: const Icon(Icons.lock_outline),
@@ -2408,12 +2412,14 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _submitChangePassword() async {
+    // 1. IMPORTANT: Close the keyboard so the TextField doesn't lose focus during rebuild
     FocusScope.of(context).unfocus();
+
     final current = _currentPasswordController.text.trim();
     final newPass = _newPasswordController.text.trim();
     final confirm = _confirmPasswordController.text.trim();
 
-    // 1. Reset all errors first
+    // 2. Reset all errors first
     setState(() {
       _currentPasswordError = null;
       _newPasswordError = null;
@@ -2422,53 +2428,53 @@ class _ProfilePageState extends State<ProfilePage> {
 
     bool hasError = false;
 
-    // 2. Validate Current Password
+    // 3. Validate Current Password
     if (current.isEmpty) {
       setState(() => _currentPasswordError = "Current password is required");
       hasError = true;
     }
 
-    // 3. Validate New Password (Same rules as Register/Login)
+    // 4. Validate New Password
     if (newPass.isEmpty) {
       setState(() => _newPasswordError = "New password is required");
       hasError = true;
     } else if (newPass.length < 6) {
-        setState(
-          () => _newPasswordError = "Password must be at least 6 characters",
-        );
-        hasError = true;
-      } else if (!RegExp(r'[0-9]').hasMatch(newPass)) {
-        setState(
-          () => _newPasswordError = "Password must include at least one digit",
-        );
-        hasError = true;
-      } else if (!RegExp(r'[a-z]').hasMatch(newPass)) {
-        setState(
-          () => _newPasswordError =
-              "Password must include at least one lowercase letter",
-        );
-        hasError = true;
-      } else if (!RegExp(r'[A-Z]').hasMatch(newPass)) {
-        setState(
-          () => _newPasswordError =
-              "Password must include at least one uppercase letter",
-        );
-        hasError = true;
-      } else if (!RegExp(r'[!@#\$&*~]').hasMatch(newPass)) {
-        setState(
-          () => _newPasswordError =
-              "Password must include at least one special character (!@#\$&*~)",
-        );
-        hasError = true;
-      } else if (current == newPass) {
-        setState(
-          () => _newPasswordError =
-              "New password cannot be the same as current password",
-        );
-        hasError = true;
+      setState(
+        () => _newPasswordError = "Password must be at least 6 characters",
+      );
+      hasError = true;
+    } else if (!RegExp(r'[0-9]').hasMatch(newPass)) {
+      setState(
+        () => _newPasswordError = "Password must include at least one digit",
+      );
+      hasError = true;
+    } else if (!RegExp(r'[a-z]').hasMatch(newPass)) {
+      setState(
+        () => _newPasswordError =
+            "Password must include at least one lowercase letter",
+      );
+      hasError = true;
+    } else if (!RegExp(r'[A-Z]').hasMatch(newPass)) {
+      setState(
+        () => _newPasswordError =
+            "Password must include at least one uppercase letter",
+      );
+      hasError = true;
+    } else if (!RegExp(r'[!@#\$&*~]').hasMatch(newPass)) {
+      setState(
+        () => _newPasswordError =
+            "Password must include at least one special character (!@#\$&*~)",
+      );
+      hasError = true;
+    } else if (current == newPass) {
+      setState(
+        () => _newPasswordError =
+            "New password cannot be the same as current password",
+      );
+      hasError = true;
     }
 
-    // 4. Validate Confirm Password
+    // 5. Validate Confirm Password
     if (confirm.isEmpty) {
       setState(
         () => _confirmPasswordError = "Please confirm your new password",
@@ -2479,10 +2485,14 @@ class _ProfilePageState extends State<ProfilePage> {
       hasError = true;
     }
 
-    // 5. Stop if there are validation errors
-    if (hasError) return;
+    // 6. Stop if there are validation errors
+    if (hasError) {
+      // Ensure the button is re-enabled if it was clicked
+      setState(() => _isUpdatingPassword = false);
+      return;
+    }
 
-    // 6. Show loading state and call API
+    // 7. Call API
     setState(() => _isUpdatingPassword = true);
 
     try {
@@ -2510,9 +2520,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       if (!mounted) return;
+
+      // Reset loading state on API failure
       setState(() => _isUpdatingPassword = false);
 
-      // 7. Show backend errors on the current password field if applicable
       String errorMessage = e.toString().replaceAll('Exception: ', '');
       String lowerError = errorMessage.toLowerCase();
 

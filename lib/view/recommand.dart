@@ -22,7 +22,7 @@ class RecommendedPage extends StatefulWidget {
 }
 
 class _RecommendedPageState extends State<RecommendedPage> {
-  String selectedCategoryId = '';   // '' = All
+  String selectedCategoryId = ''; // '' = All
   String selectedPrice = 'All Prices';
   String selectedSort = 'Newest';
 
@@ -80,9 +80,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
         return;
       }
 
-      final products = await _service.getRecommendedProducts(
-        authService: auth,
-      );
+      final products = await _service.getRecommendedProducts(authService: auth);
 
       if (!mounted) return;
 
@@ -168,9 +166,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xfffdfaf4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
             Icon(Icons.lock_outline, color: Color(0xFFC77C2E), size: 28),
@@ -215,6 +211,8 @@ class _RecommendedPageState extends State<RecommendedPage> {
   // ─────────────────────────── FAVOURITE ───────────────────────────
 
   Future<void> _toggleFavourite(NewInModel product) async {
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final isFav = authService.isFavorite(product.productId);
     await FavoriteHelper.toggleFavorite(
       context,
       productId: product.productId,
@@ -222,7 +220,6 @@ class _RecommendedPageState extends State<RecommendedPage> {
     );
 
     if (!mounted) return;
-    final authService = Provider.of<AuthService>(context, listen: false);
     setState(() {
       product.favourite = authService.isFavorite(product.productId) ? 1 : 0;
     });
@@ -259,9 +256,9 @@ class _RecommendedPageState extends State<RecommendedPage> {
           onChanged: isCategoryLoading
               ? null
               : (v) => setState(() {
-                    selectedCategoryId = v ?? '';
-                    _currentPage = 1;
-                  }),
+                  selectedCategoryId = v ?? '';
+                  _currentPage = 1;
+                }),
         ),
       ),
     );
@@ -287,10 +284,12 @@ class _RecommendedPageState extends State<RecommendedPage> {
           icon: const Icon(Icons.keyboard_arrow_down, size: 16),
           style: const TextStyle(fontSize: 11, color: Colors.black87),
           items: items
-              .map((item) => DropdownMenuItem(
-                    value: item,
-                    child: Text(item, overflow: TextOverflow.ellipsis),
-                  ))
+              .map(
+                (item) => DropdownMenuItem(
+                  value: item,
+                  child: Text(item, overflow: TextOverflow.ellipsis),
+                ),
+              )
               .toList(),
           onChanged: onChanged,
         ),
@@ -326,11 +325,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
           const SizedBox(height: 8),
           _buildDropdown(
             value: selectedSort,
-            items: const [
-              'Newest',
-              'Price: Low to High',
-              'Price: High to Low',
-            ],
+            items: const ['Newest', 'Price: Low to High', 'Price: High to Low'],
             onChanged: (v) => setState(() {
               selectedSort = v!;
               _currentPage = 1;
@@ -365,11 +360,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
           width: 180,
           child: _buildDropdown(
             value: selectedSort,
-            items: const [
-              'Newest',
-              'Price: Low to High',
-              'Price: High to Low',
-            ],
+            items: const ['Newest', 'Price: Low to High', 'Price: High to Low'],
             onChanged: (v) => setState(() {
               selectedSort = v!;
               _currentPage = 1;
@@ -403,12 +394,14 @@ class _RecommendedPageState extends State<RecommendedPage> {
             if (page == null) {
               return const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 4),
-                child: Text('...',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black54,
-                    )),
+                child: Text(
+                  '...',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black54,
+                  ),
+                ),
               );
             }
             final isSelected = page == _currentPage;
@@ -519,8 +512,11 @@ class _RecommendedPageState extends State<RecommendedPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.recommend_outlined,
-                  size: 45, color: Colors.grey.shade400),
+              Icon(
+                Icons.recommend_outlined,
+                size: 45,
+                color: Colors.grey.shade400,
+              ),
               const SizedBox(height: 12),
               const Text(
                 'No recommendations yet',
@@ -605,9 +601,9 @@ class _RecommendedPageState extends State<RecommendedPage> {
                         return const SizedBox.shrink();
                       }
                       return FutureBuilder<int?>(
-                        future: context
-                            .read<ApiService>()
-                            .getProductOwnerId(product.productId),
+                        future: context.read<ApiService>().getProductOwnerId(
+                          product.productId,
+                        ),
                         builder: (context, snapshot) {
                           final isOwner =
                               snapshot.hasData &&
@@ -617,8 +613,10 @@ class _RecommendedPageState extends State<RecommendedPage> {
                           return PopupMenuButton<String>(
                             padding: EdgeInsets.zero,
                             iconSize: 18,
-                            icon: const Icon(Icons.more_vert,
-                                color: Colors.black87),
+                            icon: const Icon(
+                              Icons.more_vert,
+                              color: Colors.black87,
+                            ),
                             onSelected: (value) {
                               if (value == 'edit') {
                                 context.go(
@@ -636,9 +634,11 @@ class _RecommendedPageState extends State<RecommendedPage> {
                                 value: 'edit',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.edit_outlined,
-                                        size: 18,
-                                        color: Color(0xff28733D)),
+                                    Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: Color(0xff28733D),
+                                    ),
                                     SizedBox(width: 10),
                                     Text('Edit'),
                                   ],
@@ -648,12 +648,16 @@ class _RecommendedPageState extends State<RecommendedPage> {
                                 value: 'delete',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.delete_outline,
-                                        size: 18, color: Colors.red),
+                                    Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: Colors.red,
+                                    ),
                                     SizedBox(width: 10),
-                                    Text('Delete',
-                                        style:
-                                            TextStyle(color: Colors.red)),
+                                    Text(
+                                      'Delete',
+                                      style: TextStyle(color: Colors.red),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -669,18 +673,21 @@ class _RecommendedPageState extends State<RecommendedPage> {
                 Positioned(
                   top: 4,
                   right: 4,
-                  child: InkWell(
-                    onTap: () => _toggleFavourite(product),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Icon(
-                      product.favourite == 1
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      size: 22,
-                      color: product.favourite == 1
-                          ? Colors.red
-                          : Colors.grey,
-                    ),
+                  child: Consumer<AuthService>(
+                    builder: (context, authService, child) {
+                      // Check the global AuthService, not the local product model
+                      final isFav = authService.isFavorite(product.productId);
+
+                      return InkWell(
+                        onTap: () => _toggleFavourite(product),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Icon(
+                          isFav ? Icons.favorite : Icons.favorite_border,
+                          size: 22,
+                          color: isFav ? Colors.red : Colors.grey,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -721,8 +728,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
               child: OutlinedButton(
                 onPressed: () async {
                   if (product.productId == 0) return;
-                  final auth =
-                      Provider.of<AuthService>(context, listen: false);
+                  final auth = Provider.of<AuthService>(context, listen: false);
                   if (auth.currentUser != null) {
                     _service
                         .saveRecentView(
@@ -730,9 +736,9 @@ class _RecommendedPageState extends State<RecommendedPage> {
                           productId: product.productId,
                         )
                         .catchError((e) {
-                      debugPrint('saveRecentView error: $e');
-                      return false;
-                    });
+                          debugPrint('saveRecentView error: $e');
+                          return false;
+                        });
                   }
                   if (!mounted) return;
                   context.go('/product/${product.productId}');
@@ -773,8 +779,7 @@ class _RecommendedPageState extends State<RecommendedPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child:
-                const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -850,10 +855,9 @@ class _RecommendedPageState extends State<RecommendedPage> {
                               filteredProducts.isEmpty
                                   ? 'No results'
                                   : 'Showing '
-                                      '${((_currentPage - 1) * pageSize) + 1}–'
-                                      '${((( _currentPage - 1) * pageSize) + pageSize)
-                                          .clamp(0, filteredProducts.length)} '
-                                      'of ${filteredProducts.length} results',
+                                        '${((_currentPage - 1) * pageSize) + 1}–'
+                                        '${(((_currentPage - 1) * pageSize) + pageSize).clamp(0, filteredProducts.length)} '
+                                        'of ${filteredProducts.length} results',
                               style: const TextStyle(
                                 fontSize: 15,
                                 color: Colors.black54,
