@@ -566,13 +566,21 @@ class _CommonHeaderState extends State<CommonHeader> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: InkWell(
-        onTap: () {
+        onTap: () async {
+          // 1. Check session first
+          final authService = Provider.of<AuthService>(context, listen: false);
+          if (authService.isLoggedIn) {
+            final isAlive = await authService.checkSessionStatus();
+            if (!isAlive)
+              return; // Will trigger the logout dialog automatically
+          }
+
+          // 2. Proceed to navigate
           if (_isMenuOpen) {
             setState(() {
               _isMenuOpen = false;
             });
           }
-
           if (page == null) return;
 
           String routeName;

@@ -43,7 +43,7 @@ class AuthService extends ChangeNotifier {
   static const _kUserEmailKey = 'user_email';
   static const _kAuthCookieKey = 'auth_cookie';
   Timer? _sessionCheckTimer;
-  static const Duration _sessionCheckInterval = Duration(seconds: 60);
+  static const Duration _sessionCheckInterval = Duration(seconds: 10);
   // void _addFavoriteId(int id) {
   //   _favoriteProductIds.add(id);
   //   notifyListeners();
@@ -379,7 +379,7 @@ class AuthService extends ChangeNotifier {
             Uri.parse('$_baseUrl/productshowcase/GetFavouriteProductList'),
             headers: headers,
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(const Duration(seconds: 5));
 
       // print('=== FAVORITES DEBUG ===');
       // print('Status: ${response.statusCode}');
@@ -625,19 +625,20 @@ class AuthService extends ChangeNotifier {
         }
         final userName = data['name'] ?? data['userName'] ?? '';
         final effectiveRole = (parsedRole == null || parsedRole.isEmpty)
-        ? _currentUser!.role           // keep whatever we had
-        : parsedRole;
+            ? _currentUser!
+                  .role // keep whatever we had
+            : parsedRole;
         _currentUser = User(
           id: _currentUser!.id,
           username: _currentUser!.username,
           email: _currentUser!.email,
           fullName: userName,
-          role: effectiveRole // Now it will be "Administrator"
+          role: effectiveRole, // Now it will be "Administrator"
         );
 
         // Save the new role to prefs
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_role', effectiveRole  ?? '');
+        await prefs.setString('user_role', effectiveRole ?? '');
         await prefs.setString('user_name', userName);
         debugPrint('[_syncUserRoleFromProfile] role = $effectiveRole');
         notifyListeners();
@@ -823,6 +824,30 @@ class AuthService extends ChangeNotifier {
     } catch (e) {
       // Catch errors silently so it doesn't crash the search flow
       debugPrint(' Error recording search: $e');
+    }
+  }
+
+  Future<bool> checkSessionStatus() async {
+    if (_currentUser == null) return false;
+
+    try {
+      final headers = <String, String>{'Content-Type': 'application/json'};
+      if (!kIsWeb && _authCookie != null) headers['Cookie'] = _authCookie!;
+
+      final response = await _client
+          .get(
+            Uri.parse('$_baseUrl/productshowcase/GetFavouriteProductList'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 401) {
+        await handleSessionExpired();
+        return false;
+      }
+      return true;
+    } catch (e) {
+      return true; // Ignore network blips, don't kick user out for offline
     }
   }
 }
