@@ -804,7 +804,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: Text(isFav ? 'Remove From Favourite' : 'Add to Favourite'),
+                child: Text(
+                  isFav ? 'Remove From Favourite' : 'Add to Favourite',
+                ),
               );
             },
           ),
@@ -897,10 +899,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           // Remove spaces and dashes, but keep the + for international format
           final cleanPhone = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
           uri = Uri.parse('tel:$cleanPhone');
-          
+
           debugPrint('📞 Attempting to call: $cleanPhone');
-        } 
-        else if (type == 'messenger') {
+        } else if (type == 'messenger') {
           String cleanValue = value.trim();
 
           // 1. If the user pasted a full Facebook URL, extract just the username part
@@ -1298,160 +1299,221 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
 
     return Container(
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 8,vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.grey[400]!),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey[400]!),
       ),
-      child: Center(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 12),
-            
-            Stack(
-              children: [
-                // The Horizontal List
-                SizedBox(
-                  height: _isMobile ? 180 : 220, // Height of the card
-                  child: ListView.builder(
-                    controller: controller,
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: products.length,
-                    itemBuilder: (context, index) {
-                      final p = products[index];
-                      return GestureDetector(
+      child: StatefulBuilder(
+        builder: (context, setSliderState) {
+          // Ensure the controller is attached before checking limits
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (controller.hasClients) {
+              setSliderState(() {});
+            }
+          });
+
+          final bool canScrollLeft =
+              controller.hasClients && controller.offset > 0;
+          final bool canScrollRight =
+              controller.hasClients &&
+              controller.offset < controller.position.maxScrollExtent;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  // The Horizontal List
+                  SizedBox(
+                    height: _isMobile ? 180 : 220,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification is ScrollUpdateNotification ||
+                            notification is ScrollEndNotification) {
+                          setSliderState(() {});
+                        }
+                        return false;
+                      },
+                      child: ListView.builder(
+                        controller: controller,
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: products.length,
+                        itemBuilder: (context, index) {
+                          final p = products[index];
+                          return GestureDetector(
+                            onTap: () {
+                              context.pushReplacement(
+                                '/product/${p.productId}',
+                              );
+                            },
+                            child: Container(
+                              width: _isMobile ? 110 : 140,
+                              margin: const EdgeInsets.only(right: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.grey[200]!),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(12),
+                                      ),
+                                      child: _buildImage(
+                                        p.image,
+                                        double.infinity,
+                                        double.infinity,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(6.0),
+                                    child: Text(
+                                      p.productName.length > 15
+                                          ? '${p.productName.substring(0, 15)}...'
+                                          : p.productName,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8.0),
+                                    child: Text(
+                                      'MMK${NumberFormat('#,##0').format(p.price)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFD68247),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+
+                  // LEFT ARROW
+                  Positioned(
+                    left: 0,
+                    child: IgnorePointer(
+                      ignoring:
+                          !canScrollLeft, // Prevents clicks but keeps the button visible
+                      child: InkWell(
                         onTap: () {
-                          context.pushReplacement('/product/${p.productId}');
+                          controller.animateTo(
+                            (controller.offset - 300).clamp(
+                              0.0,
+                              controller.position.maxScrollExtent,
+                            ),
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
                         },
                         child: Container(
-                          width: _isMobile ? 110 : 140,
-                          margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey[200]!),
+                            color: canScrollLeft
+                                ? Colors.white.withOpacity(0.9)
+                                : Colors.grey.withOpacity(
+                                    0.3,
+                                  ), // Muted background
+                            shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
+                                color: Colors.black.withOpacity(0.1),
                                 blurRadius: 4,
                               ),
                             ],
                           ),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(12),
-                                  ),
-                                  child: _buildImage(
-                                    p.image,
-                                    double.infinity,
-                                    double.infinity,
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(6.0),
-                                child: Text(
-                                  p.productName.length > 15
-                                      ? '${p.productName.substring(0, 15)}...'
-                                      : p.productName,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8.0),
-                                child: Text(
-                                  'MMK${NumberFormat('#,##0').format(p.price)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFD68247),
-                                  ),
-                                ),
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.chevron_left,
+                            size: 24,
+                            color: canScrollLeft
+                                ? Colors.black
+                                : Colors.grey[400], // Muted icon color
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // RIGHT ARROW
+                  Positioned(
+                    right: 0,
+                    child: IgnorePointer(
+                      ignoring:
+                          !canScrollRight, // Prevents clicks but keeps the button visible
+                      child: InkWell(
+                        onTap: () {
+                          controller.animateTo(
+                            (controller.offset + 300).clamp(
+                              0.0,
+                              controller.position.maxScrollExtent,
+                            ),
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: canScrollRight
+                                ? Colors.white.withOpacity(0.9)
+                                : Colors.grey.withOpacity(
+                                    0.3,
+                                  ), // Muted background
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 4,
                               ),
                             ],
                           ),
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.chevron_right,
+                            size: 24,
+                            color: canScrollRight
+                                ? Colors.black
+                                : Colors.grey[400], // Muted icon color
+                          ),
                         ),
-                      );
-                    },
-                  ),
-                ),
-        
-                // LEFT ARROW
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: InkWell(
-                      onTap: () {
-                        controller.animateTo(
-                          controller.offset - 300,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.9),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: const Icon(Icons.chevron_left, color: Colors.black),
                       ),
                     ),
                   ),
-                ),
-        
-                // RIGHT ARROW
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: InkWell(
-                      onTap: () {
-                        controller.animateTo(
-                          controller.offset + 300,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.9),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
-                          ],
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        child: const Icon(Icons.chevron_right, color: Colors.black),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
