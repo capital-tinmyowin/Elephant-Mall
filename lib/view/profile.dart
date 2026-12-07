@@ -46,6 +46,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final _bannerLinkController = TextEditingController();
   final ImagePicker _bannerPicker = ImagePicker();
   List<Map<String, dynamic>> _currentBanners = [];
+  final _currentPasswordFocusNode = FocusNode();
+  final _newPasswordFocusNode = FocusNode();
+  final _confirmPasswordFocusNode = FocusNode();
   // ADD THIS:
   bool _isLoadingBanners = false;
   int? _editingBannerId;
@@ -401,6 +404,9 @@ class _ProfilePageState extends State<ProfilePage> {
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
+    _currentPasswordFocusNode.dispose();
+    _newPasswordFocusNode.dispose();
+    _confirmPasswordFocusNode.dispose();
     super.dispose();
   }
 
@@ -2325,6 +2331,7 @@ class _ProfilePageState extends State<ProfilePage> {
           _buildPasswordField(
             label: "Current Password",
             controller: _currentPasswordController,
+            focusNode: _currentPasswordFocusNode,
             obscure: _obscureCurrent,
             onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
             errorText: _currentPasswordError,
@@ -2333,6 +2340,7 @@ class _ProfilePageState extends State<ProfilePage> {
           _buildPasswordField(
             label: "New Password",
             controller: _newPasswordController,
+            focusNode: _newPasswordFocusNode,
             obscure: _obscureNew,
             onToggle: () => setState(() => _obscureNew = !_obscureNew),
             errorText: _newPasswordError,
@@ -2341,6 +2349,7 @@ class _ProfilePageState extends State<ProfilePage> {
           _buildPasswordField(
             label: "Confirm New Password",
             controller: _confirmPasswordController,
+            focusNode: _confirmPasswordFocusNode,
             obscure: _obscureConfirm,
             onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
             errorText: _confirmPasswordError,
@@ -2386,14 +2395,16 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildPasswordField({
     required String label,
     required TextEditingController controller,
+    required FocusNode focusNode,
     required bool obscure,
     required VoidCallback onToggle,
     String? errorText,
   }) {
     return TextField(
       // ADD A UNIQUE KEY HERE
-      key: ValueKey(label),
+      // key: ValueKey(label),
       controller: controller,
+      focusNode: focusNode,
       obscureText: obscure,
       // Helps the user jump to the next field
       textInputAction: TextInputAction.next,
@@ -2413,7 +2424,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _submitChangePassword() async {
     // 1. IMPORTANT: Close the keyboard so the TextField doesn't lose focus during rebuild
-    FocusScope.of(context).unfocus();
+    // FocusScope.of(context).unfocus();
 
     final current = _currentPasswordController.text.trim();
     final newPass = _newPasswordController.text.trim();

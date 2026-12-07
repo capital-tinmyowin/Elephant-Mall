@@ -122,6 +122,10 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
   }
 
   Future<void> _loadAndInitProducts() async {
+    setState(() {
+      // We'll use a local flag to trigger the rebuild safely
+      _isGridView = _isGridView;
+    });
     await _apiService.loadProductsByCategory(_currentCategoryId);
     if (!mounted) return;
 
@@ -145,6 +149,11 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
           _priceInitialized = true;
         });
       }
+    } else {
+      // If empty, make sure the range is reset so it doesn't block empty states
+      setState(() {
+        _priceInitialized = true;
+      });
     }
   }
 
@@ -156,8 +165,13 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
       final subs = await _apiService.fetchSubcategories(parentCat.categoryId);
       final isSub = subs.any((s) => s.categoryId == _currentCategoryId);
       if (isSub) {
+        final currentSubs = await _apiService.fetchSubcategories(
+          _currentCategoryId,
+        );
         setState(() {
-          _expandedCategories.add(parentCat.categoryId);
+          if (currentSubs.isNotEmpty) {
+            _expandedCategories.add(_currentCategoryId);
+          }
           _loadedSubcategories[parentCat.categoryId] = subs;
         });
         break;
@@ -1152,7 +1166,28 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
   Widget _buildProductGrid() {
     return Consumer<ApiService>(
       builder: (context, productController, child) {
-        if (productController.isLoading) {
+        final allProducts = _getFilteredAndSortedProducts(
+          productController.getProductsWithColorVariations(
+            productController.products,
+          ),
+        );
+
+        // 1. If there are no products, show the empty state IMMEDIATELY
+        // (Bypass the loading spinner if the list is empty)
+        if (allProducts.isEmpty && !productController.isLoading) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32.0),
+              child: Text(
+                'No products found in this category',
+                style: TextStyle(fontSize: 16, color: Colors.black54),
+              ),
+            ),
+          );
+        }
+
+        // 2. Only show loading if it's actually loading AND we have no data yet
+        if (productController.isLoading && allProducts.isEmpty) {
           return const CommonLoading(
             size: 42,
             message: 'Loading products...',
@@ -1160,27 +1195,13 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
           );
         }
 
+        // 3. Handle Error
         if (productController.errorMessage != null) {
           return CommonError(
             height: 300,
             title: 'Failed to load products',
             message: productController.errorMessage!,
             onRetry: () => _loadAndInitProducts(),
-          );
-        }
-
-        final allProducts = _getFilteredAndSortedProducts(
-          productController.getProductsWithColorVariations(
-            productController.products,
-          ),
-        );
-
-        if (allProducts.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32.0),
-              child: Text('No products found in this category'),
-            ),
           );
         }
 
