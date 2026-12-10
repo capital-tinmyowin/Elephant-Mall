@@ -609,6 +609,7 @@ class _HomePageState extends State<HomePage> {
                             //   );
                             // },
                             onTap: () {
+                               debugPrint('HOME CATEGORY CLICK: /category/${item.categoryId}?name=${Uri.encodeComponent(item.categoryName)}&image=${Uri.encodeComponent(item.photoPath)}');
                               context.go(
                                 '/category/${item.categoryId}?name=${Uri.encodeComponent(item.categoryName)}',
                               );

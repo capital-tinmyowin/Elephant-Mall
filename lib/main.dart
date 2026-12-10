@@ -185,6 +185,7 @@ class MyApp extends StatelessWidget {
               child: CategoryDetailPage(
                 categoryId: categoryId,
                 categoryName: categoryName,
+                photopath:'',
               ),
             );
           },

@@ -18,10 +18,12 @@ import 'product_detail_page.dart';
 class CategoryDetailPage extends StatefulWidget {
   final int categoryId;
   final String categoryName;
+  final String photopath;
   const CategoryDetailPage({
     super.key,
     required this.categoryId,
     required this.categoryName,
+    required this.photopath,
   });
 
   @override
@@ -50,6 +52,8 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
   double _priceMax = 1000000;
   RangeValues _priceRange = const RangeValues(0, 1000000);
   bool _priceInitialized = false;
+  String? _fetchedCategoryImagePath;
+
 
   int get totalPages {
     final total = _sortedProducts(
@@ -90,6 +94,14 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
     _apiService = Provider.of<ApiService>(context, listen: false);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _loadAndInitProducts();
+      // FETCH THE IMAGE AUTOMATICALLY BASED ON ID
+      final imagePath = await _apiService.getCategoryImageById(_currentCategoryId);
+      if (mounted && imagePath != null && imagePath.isNotEmpty) {
+        setState(() {
+          _fetchedCategoryImagePath = imagePath;
+        });
+      }
+
       if (_apiService.categoryCounts.isEmpty) {
         _apiService.loadCategoryCounts();
       }
@@ -159,24 +171,36 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
 
   Future<void> _autoExpandCurrentCategory() async {
     if (!mounted) return;
-    final topCategories = _apiService.categories;
-    for (var parentCat in topCategories) {
-      if (parentCat.categoryId == _currentCategoryId) continue;
-      final subs = await _apiService.fetchSubcategories(parentCat.categoryId);
-      final isSub = subs.any((s) => s.categoryId == _currentCategoryId);
-      if (isSub) {
-        final currentSubs = await _apiService.fetchSubcategories(
-          _currentCategoryId,
-        );
-        setState(() {
-          if (currentSubs.isNotEmpty) {
-            _expandedCategories.add(_currentCategoryId);
+
+    // Helper function to find the path of parents
+    Future<bool> expandPath(int targetId, List<Category> currentLevel) async {
+      for (var cat in currentLevel) {
+        // If this IS the target, we stop here (no need to expand its children yet)
+        if (cat.categoryId == targetId) return true;
+
+        // Fetch its children
+        final subs = await _apiService.fetchSubcategories(cat.categoryId);
+        if (subs.isEmpty) continue;
+
+        // Check if the target is somewhere inside these children
+        final isTargetInside = await expandPath(targetId, subs);
+
+        if (isTargetInside) {
+          // If the target is inside, we MUST expand this parent to show the path
+          if (mounted) {
+            setState(() {
+              _expandedCategories.add(cat.categoryId);
+              _loadedSubcategories[cat.categoryId] = subs;
+            });
           }
-          _loadedSubcategories[parentCat.categoryId] = subs;
-        });
-        break;
+          return true; // Stop searching other siblings
+        }
       }
+      return false;
     }
+
+    // Start the search from the top-level categories
+    await expandPath(_currentCategoryId, _apiService.categories);
   }
 
   List<Product> _getFilteredAndSortedProducts(List<Product> allProducts) {
@@ -232,48 +256,6 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
     );
   }
 
-  // bool _syncPriceBounds(List<Product> products) {
-  //   if (products.isEmpty) return false;
-
-  //   final prices = products
-  //       .map((p) => p.price.isFinite ? p.price : 0.0)
-  //       .where((p) => p > 0)
-  //       .toList();
-  //   if (prices.isEmpty) return false;
-
-  //   final minP = prices.reduce((a, b) => a < b ? a : b).floorToDouble();
-  //   final maxP = prices.reduce((a, b) => a > b ? a : b).ceilToDouble();
-
-  //   // 1. If we are already initialized AND the bounds haven't changed, do nothing.
-  //   if (_priceInitialized && minP == _priceMin && maxP == _priceMax) {
-  //     return false;
-  //   }
-
-  //   // 2. Otherwise, we need to update state.
-  //   bool changed = false;
-
-  //   if (!_priceInitialized) {
-  //     _priceMin = minP;
-  //     _priceMax = maxP;
-  //     _priceRange = RangeValues(_priceMin, _priceMax);
-  //     _priceInitialized = true;
-  //     changed = true;
-  //   } else {
-  //     // If bounds changed, update them
-  //     if (_priceMin != minP || _priceMax != maxP) {
-  //       _priceMin = minP;
-  //       _priceMax = maxP;
-  //       // Clamp current selection to new bounds to prevent crash
-  //       _priceRange = RangeValues(
-  //         _priceRange.start.clamp(_priceMin, _priceMax),
-  //         _priceRange.end.clamp(_priceMin, _priceMax),
-  //       );
-  //       changed = true;
-  //     }
-  //   }
-  //   return changed;
-  // }
-
   // ============= CATEGORY HEADER =============
   Widget _buildCategoryHeader(bool isMobile) {
     return Consumer<ApiService>(
@@ -283,14 +265,26 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
         final productCount = expandedProducts.length;
 
         // Find the current category to get its image
-        final currentCat = productController.categories.firstWhere(
-          (c) => c.categoryId == _currentCategoryId,
-          orElse: () => Category(
-            categoryId: _currentCategoryId,
-            categoryName: _currentCategoryName,
-            photoPath: '',
-          ),
-        );
+        Category? currentCat;
+        try {
+          currentCat = productController.categories.firstWhere(
+            (c) => c.categoryId == _currentCategoryId,
+          );
+        } catch (_) {
+          currentCat = null; // Not found in top-level list
+        }
+
+        // 2. Determine the image path
+        // Priority: Found Category Photo > Passed Widget Photo > Default Asset
+        String headerImagePath = '';
+        
+        if (_fetchedCategoryImagePath != null && _fetchedCategoryImagePath!.isNotEmpty) {
+          headerImagePath = _fetchedCategoryImagePath!;
+        } else if (widget.photopath.isNotEmpty && widget.photopath != 'null') {
+          headerImagePath = widget.photopath;
+        } else if (productController.products.isNotEmpty) {
+          headerImagePath = productController.products.first.image;
+        }
         // print(currentCat.photoPath);
         return Container(
           width: double.infinity,
@@ -423,27 +417,27 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
                         ],
                       ),
                     ),
-                    if (currentCat.photoPath.isNotEmpty)
+                    if (headerImagePath.isNotEmpty)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(20),
                         child: AppImage(
-                          imageUrl: currentCat.photoPath,
-                          height: 130,
-                          width: 300, // Adjusted width
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    else
-                      // Fallback asset
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Image.asset(
-                          'assets/images/heroslider/category_detail_header.png',
+                          imageUrl: headerImagePath, // Use our calculated path
                           height: 130,
                           width: 300,
                           fit: BoxFit.cover,
                         ),
                       ),
+                    // else
+                    //   // Fallback asset
+                    //   ClipRRect(
+                    //     borderRadius: BorderRadius.circular(20),
+                    //     child: Image.asset(
+                    //       'assets/images/heroslider/category_detail_header.png',
+                    //       height: 130,
+                    //       width: 300,
+                    //       fit: BoxFit.cover,
+                    //     ),
+                    //   ),
                   ],
                 ),
         );
@@ -520,9 +514,18 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
     return list;
   }
 
-  Future<void> _switchCategory(int newId, String newName) async {
+  Future<void> _switchCategory(
+    int newId,
+    String newName, {
+    String? photoPath,
+  }) async {
     if (newId == _currentCategoryId) return;
-    context.go('/category/$newId?name=${Uri.encodeComponent(newName)}');
+    final encodedPhoto = photoPath != null
+        ? Uri.encodeComponent(photoPath)
+        : '';
+    context.go(
+      '/category/$newId?name=${Uri.encodeComponent(newName)}&image=$encodedPhoto',
+    );
   }
 
   String _getCategoryDescription(String category) {
@@ -903,7 +906,7 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
         InkWell(
           onTap: () async {
             // 1. Navigate/Filter by this category
-            _switchCategory(cat.categoryId, cat.categoryName);
+            _switchCategory(cat.categoryId, cat.categoryName, photoPath: cat.photoPath);
 
             // 2. Fetch subcategories if not loaded
             if (!_loadedSubcategories.containsKey(cat.categoryId)) {
