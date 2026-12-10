@@ -10,6 +10,7 @@ import 'package:elephant_mall/widgets/app_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/product.dart';
 import '../services/auth_service.dart';
@@ -962,7 +963,7 @@ class _MyFavouritePageState extends State<MyFavouritePage> {
                 children: [
                   // Price
                   Text(
-                    '\MMK${product.price.toStringAsFixed(2)}',
+                    '${NumberFormat('#,##0').format(product.price)} MMK',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: isMobile ? 11 : 14,

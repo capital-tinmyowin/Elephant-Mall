@@ -678,18 +678,66 @@ class ApiService extends ChangeNotifier {
     String imagePath =
         json['categoryImageUrl'] ??
         json['photoPath'] ??
-        json['imageUrl'] ??
-        json['icon'] ??
-        '';
+        json['imageUrl'] ;
 
-    if (imagePath.isEmpty) {
-      imagePath = 'assets/images/placeholders/category_placeholder.jpg';
-    }
-    if (imagePath.isNotEmpty && imagePath.startsWith('https://i.pinimg.com')) {
-      imagePath = getProxiedImageUrl(imagePath);
-    }
+    // if (imagePath.isEmpty) {
+    //   imagePath = 'assets/images/placeholders/category_placeholder.jpg';
+    // }
+    // if (imagePath.isNotEmpty && imagePath.startsWith('https://i.pinimg.com')) {
+    //   imagePath = getProxiedImageUrl(imagePath);
+    // }
     print(id);
     return Category(categoryId: id, categoryName: name, photoPath: imagePath);
+  }
+
+  Future<String?> getCategoryImageById(int categoryId) async {
+    // 1. Check if it's a top-level category
+    final topLevelCat = _categories.firstWhere(
+      (c) => c.categoryId == categoryId,
+      orElse: () => Category(categoryId: 0, categoryName: '', photoPath: ''),
+    );
+    if (topLevelCat.categoryId != 0 && topLevelCat.photoPath.isNotEmpty) {
+      return topLevelCat.photoPath;
+    }
+
+    // 2. Check subcategories cache
+    for (var subList in _subcategoriesCache.values) {
+      final found = subList.firstWhere(
+        (c) => c.categoryId == categoryId,
+        orElse: () => Category(categoryId: 0, categoryName: '', photoPath: ''),
+      );
+      if (found.categoryId != 0 && found.photoPath.isNotEmpty) {
+        return found.photoPath;
+      }
+    }
+
+    // 3. If not found, fetch directly from the API using the category ID
+    try {
+      final url = Uri.parse(
+        'https://www.capital-sys.net/CKMMallAPI/api/Category/getallsubcategoriesbycategoryId/$categoryId',
+      );
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        // If the API returns an object for this ID with an image, grab it
+        if (data is Map<String, dynamic> && data['categoryImageUrl'] != null) {
+          return data['categoryImageUrl'];
+        }
+        // If it returns a list, look for the exact ID
+        if (data is List) {
+          final match = data.firstWhere(
+            (item) => item['id'] == categoryId,
+            orElse: () => null,
+          );
+          if (match != null && match['categoryImageUrl'] != null) {
+            return match['categoryImageUrl'];
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Failed to fetch category image for ID $categoryId: $e');
+    }
+    return null;
   }
 
   // ============= LOAD PRODUCT DETAIL =============
