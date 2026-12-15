@@ -2152,26 +2152,18 @@ class _ProfilePageState extends State<ProfilePage> {
 
               // UPDATE
               ElevatedButton(
-                onPressed: _isUploadingBanner ? null : _uploadBanner,
+                onPressed: onUpdate,
                 style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(65, 34),
                   backgroundColor: const Color(0xFFC77C2E),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: _isUploadingBanner
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : Text(
-                        _editingBannerId != null
-                            ? "Update Banner"
-                            : "Upload Banner", // Dynamic text
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                child: const Text("Update", style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
