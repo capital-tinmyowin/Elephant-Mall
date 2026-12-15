@@ -387,7 +387,7 @@ class _SellerStorePageState extends State<SellerStorePage> {
                 Navigator.pop(dialogContext);
                 if (!mounted) return;
                 final auth = context.read<AuthService>();
-                auth.logout(); 
+                auth.logout();
                 context.go('/login'); // same as FavoriteHelper
               },
               child: const Text(

@@ -257,6 +257,7 @@ class _SellerHeaderWidgetState extends State<SellerHeaderWidget> {
       ),
     );
   }
+
   Widget infoIcon({
     required int index,
     required IconData icon,

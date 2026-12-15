@@ -6,9 +6,8 @@ import 'package:elephant_mall/models/product.dart';
 import 'package:elephant_mall/services/Category_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
-
+import 'http_client/http_client_factory.dart';
 import '../models/Category.dart';
 import '../models/banner.dart';
 import '../models/promo.dart';
@@ -66,6 +65,7 @@ import '../models/promo.dart';
 //   }
 // }
 class HomeService {
+  final http.Client _client = createHttpClient();
   static const String _trendingUrl =
       'https://www.capital-sys.net/CKMMallAPI/api/trending/GetTrendingProducts';
   static const String _trendingCategoriesUrl =
@@ -227,7 +227,7 @@ class HomeService {
   // }
   Future<List<Category>> getCategories() async {
     try {
-      final response = await http
+      final response = await _client
           .get(
             Uri.parse(_trendingCategoriesUrl),
             headers: {'Content-Type': 'application/json'},
@@ -407,7 +407,7 @@ class HomeService {
   // }
   Future<List<Product>> getProducts() async {
     try {
-      final response = await http
+      final response = await _client
           .get(
             Uri.parse(_trendingUrl),
             headers: {'Content-Type': 'application/json'},
@@ -522,23 +522,11 @@ class HomeService {
 
   Future<List<Product>> getRecommendedProducts() async {
     try {
-      http.Response response;
       final headers = <String, String>{'Content-Type': 'application/json'};
 
-      if (kIsWeb) {
-        // FORCE THE BROWSER TO SEND THE AUTH COOKIE 👇
-        final client = BrowserClient()..withCredentials = true;
-        response = await client.get(
-          Uri.parse(_recommendedUrl),
-          headers: headers,
-        ).timeout(const Duration(seconds: 15));
-      } else {
-        // Mobile fallback (if you add cookie handling later)
-        response = await http.get(
-          Uri.parse(_recommendedUrl),
-          headers: headers,
-        ).timeout(const Duration(seconds: 15));
-      }
+      final response = await _client
+          .get(Uri.parse(_recommendedUrl), headers: headers)
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 401) {
         debugPrint('Unauthorized. Please login again.');
@@ -551,7 +539,9 @@ class HomeService {
       }
 
       final dynamic data = json.decode(response.body);
+
       List<dynamic> list = [];
+
       if (data is List) {
         list = data;
       } else if (data is Map<String, dynamic> && data['data'] is List) {

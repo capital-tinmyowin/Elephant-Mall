@@ -30,8 +30,8 @@ class Seller {
       avatarUrl: json['avatarUrl'],
       rating: (json['rating'] ?? 0).toDouble(),
       ratingCount: json['ratingCount'] ?? 0,
-      joinDate: json['joinDate'] != null 
-          ? DateTime.parse(json['joinDate']) 
+      joinDate: json['joinDate'] != null
+          ? DateTime.parse(json['joinDate'])
           : DateTime.now(),
       productCount: json['productCount'] ?? 0,
     );

@@ -214,8 +214,7 @@ class _SellerItemWidgetState extends State<SellerItemWidget> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              SellPage(productId: 68),
+                          builder: (context) => SellPage(productId: 68),
                         ),
                       );
                     },

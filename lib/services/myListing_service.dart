@@ -2,8 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:http/http.dart' as http;
-import 'package:http/browser_client.dart' show BrowserClient;
-
+import 'http_client/http_client_factory.dart';
 import '../models/sellerpagemodel.dart';
 import '../services/auth_service.dart';
 import '../models/category.dart';
@@ -12,33 +11,32 @@ import '../models/SellerInfo.dart';
 
 class SellerPageService {
   static const String baseUrl = 'https://www.capital-sys.net/CKMMallAPI';
+  final http.Client _client = createHttpClient();
+
+  Map<String, String> _authHeaders(AuthService authService) {
+    final headers = <String, String>{'Accept': 'application/json'};
+
+    // Android / iOS: send authentication cookie manually.
+    // Web: BrowserClient sends cookies automatically.
+    if (!kIsWeb) {
+      final cookie = authService.authCookie;
+
+      if (cookie != null && cookie.isNotEmpty) {
+        headers['Cookie'] = cookie;
+      }
+    }
+
+    return headers;
+  }
 
   Future<SellerInfo> fetchSellerInfo({required AuthService authService}) async {
     final url = Uri.parse('$baseUrl/api/User/getuserprofiledetail');
 
-    late http.Response response;
-
     try {
-      if (kIsWeb) {
-        final client = BrowserClient()..withCredentials = true;
-        try {
-          response = await client.get(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      } else {
-        final headers = <String, String>{'Accept': 'application/json'};
-
-        if (authService.authCookie != null &&
-            authService.authCookie!.isNotEmpty) {
-          headers['Cookie'] = authService.authCookie!;
-        }
-
-        response = await http.get(url, headers: headers);
-      }
+      final response = await _client.get(
+        url,
+        headers: _authHeaders(authService),
+      );
 
       debugPrint('========== SELLER INFO API ==========');
       debugPrint('URL: $url');
@@ -56,7 +54,6 @@ class SellerPageService {
 
       final decoded = jsonDecode(response.body);
 
-      // API returns a List
       if (decoded is List && decoded.isNotEmpty) {
         return SellerInfo.fromJson(
           Map<String, dynamic>.from(decoded.first as Map),
@@ -79,7 +76,7 @@ class SellerPageService {
   Future<List<Category>> fetchCategories() async {
     final url = Uri.parse('$baseUrl/api/category/all');
 
-    final response = await http.get(
+    final response = await _client.get(
       url,
       headers: {'Accept': 'application/json'},
     );
@@ -109,30 +106,7 @@ class SellerPageService {
   }) async {
     final url = Uri.parse('$baseUrl/api/productshowcase/GetNewProductList');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient();
-      client.withCredentials = true;
-
-      try {
-        response = await client.get(
-          url,
-          headers: {'Accept': 'application/json'},
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{'Accept': 'application/json'};
-
-      final cookie = authService.authCookie;
-      if (cookie != null && cookie.isNotEmpty) {
-        headers['Cookie'] = cookie;
-      }
-
-      response = await http.get(url, headers: headers);
-    }
+    final response = await _client.get(url, headers: _authHeaders(authService));
 
     debugPrint('========== NEWEST ARRIVALS API ==========');
     debugPrint('URL: $url');
@@ -159,33 +133,13 @@ class SellerPageService {
   }
 
   // SELLER PRODUCTS
-
   Future<List<Product>> fetchSellerProducts(
     String sellerId, {
     required AuthService authService,
   }) async {
     final url = Uri.parse('$baseUrl/api/Product/GetProductByUserId/$sellerId');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient()..withCredentials = true;
-      try {
-        response = await client.get(
-          url,
-          headers: {'Accept': 'application/json'},
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{'Accept': 'application/json'};
-      if (authService.authCookie != null &&
-          authService.authCookie!.isNotEmpty) {
-        headers['Cookie'] = authService.authCookie!;
-      }
-      response = await http.get(url, headers: headers);
-    }
+    final response = await _client.get(url, headers: _authHeaders(authService));
 
     if (response.statusCode == 401) {
       throw Exception('Unauthorized (401). Please log in again.');
@@ -198,6 +152,7 @@ class SellerPageService {
     }
 
     final dynamic decoded = jsonDecode(response.body);
+
     if (decoded is! List) {
       throw Exception('Invalid seller products response.');
     }
@@ -215,32 +170,15 @@ class SellerPageService {
       'https://www.capital-sys.net/CKMMallAPI/api/Product/DeleteProduct/$productId',
     );
 
-    http.Client client;
+    final response = await _client.delete(
+      url,
+      headers: _authHeaders(authService),
+    );
 
-    if (kIsWeb) {
-      client = BrowserClient()..withCredentials = true;
-    } else {
-      client = http.Client();
-    }
-
-    try {
-      final headers = <String, String>{};
-
-      // Mobile: send the authentication cookie manually.
-      // Web: BrowserClient sends cookies using withCredentials.
-      if (!kIsWeb && authService.authCookie != null) {
-        headers['Cookie'] = authService.authCookie!;
-      }
-
-      final response = await client.delete(url, headers: headers);
-
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(
-          'Delete product failed (${response.statusCode}): ${response.body}',
-        );
-      }
-    } finally {
-      client.close();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        'Delete product failed (${response.statusCode}): ${response.body}',
+      );
     }
   }
 
@@ -253,47 +191,14 @@ class SellerPageService {
     final url = Uri.parse('$baseUrl/api/UserAction/addFavourite/$productId');
 
     try {
-      http.Response response;
+      final response = await _client.post(
+        url,
+        headers: _authHeaders(authService),
+      );
 
-      // WEB
-      if (kIsWeb) {
-        final client = BrowserClient();
-
-        client.withCredentials = true;
-
-        try {
-          response = await client.post(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      }
-      // ANDROID / IOS
-      else {
-        final headers = <String, String>{'Accept': 'application/json'};
-
-        if (authService.authCookie != null &&
-            authService.authCookie!.isNotEmpty) {
-          headers['Cookie'] = authService.authCookie!;
-        }
-
-        final client = http.Client();
-
-        try {
-          response = await client.post(url, headers: headers);
-        } finally {
-          client.close();
-        }
-      }
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return true;
-      }
-
-      return false;
-    } catch (_) {
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('Add favourite error: $e');
       return false;
     }
   }
@@ -307,52 +212,14 @@ class SellerPageService {
     final url = Uri.parse('$baseUrl/api/UserAction/removeFavourite/$productId');
 
     try {
-      http.Response response;
+      final response = await _client.post(
+        url,
+        headers: _authHeaders(authService),
+      );
 
-      // ==========================================================
-      // WEB
-      // ==========================================================
-
-      if (kIsWeb) {
-        final client = BrowserClient();
-
-        client.withCredentials = true;
-
-        try {
-          response = await client.post(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      }
-      // ==========================================================
-      // ANDROID / IOS
-      // ==========================================================
-      else {
-        final headers = <String, String>{'Accept': 'application/json'};
-
-        if (authService.authCookie != null &&
-            authService.authCookie!.isNotEmpty) {
-          headers['Cookie'] = authService.authCookie!;
-        }
-
-        final client = http.Client();
-
-        try {
-          response = await client.post(url, headers: headers);
-        } finally {
-          client.close();
-        }
-      }
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return true;
-      }
-
-      return false;
-    } catch (_) {
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('Remove favourite error: $e');
       return false;
     }
   }

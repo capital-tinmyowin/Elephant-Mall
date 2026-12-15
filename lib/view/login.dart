@@ -60,7 +60,7 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     if (!_formKey.currentState!.validate()) {
-      return; 
+      return;
     }
 
     setState(() => _isLoading = true);
@@ -86,12 +86,12 @@ class _LoginPageState extends State<LoginPage> {
         //  SHOW API ERROR ON THE FIELDS INSTEAD OF SNACKBAR
         setState(() {
           final error = authService.errorMessage ?? 'Invalid email or password';
-          
+
           // We set the API error on the Email field
-          _apiEmailError = error; 
-          _apiPasswordError = null; 
+          _apiEmailError = error;
+          _apiPasswordError = null;
         });
-        
+
         _formKey.currentState!.validate();
       }
     } catch (e) {
@@ -275,7 +275,7 @@ class _LoginPageState extends State<LoginPage> {
               Icons.person_outline,
               "Email/Username",
               controller: _emailController,
-               onChanged: (val) {
+              onChanged: (val) {
                 // Clear BOTH errors when typing in email
                 if (_apiEmailError != null || _apiPasswordError != null) {
                   setState(() {
@@ -320,7 +320,7 @@ class _LoginPageState extends State<LoginPage> {
                 }
               },
               validator: (value) {
-                 if (value == null || value.isEmpty) {
+                if (value == null || value.isEmpty) {
                   return 'Password is required';
                 }
                 if (value.length < 6) {

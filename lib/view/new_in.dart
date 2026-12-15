@@ -440,7 +440,6 @@ class _NewInPageState extends State<NewInPage> {
 
                         // // Banner stays visible during product loading
                         // _buildHeroBanner(mobileView),
-
                         const SizedBox(height: 10),
 
                         // Filters stay visible during product loading
@@ -663,9 +662,7 @@ class _NewInPageState extends State<NewInPage> {
           Row(
             children: [
               Expanded(child: _buildCategoryDropdown()),
-
               const SizedBox(width: 8),
-
               Expanded(
                 child: _buildDropdown(
                   value: selectedPrice,
@@ -685,9 +682,7 @@ class _NewInPageState extends State<NewInPage> {
               ),
             ],
           ),
-
           const SizedBox(height: 8),
-
           _buildDropdown(
             value: selectedSort,
             items: const ['Newest', 'Price: Low to High', 'Price: High to Low'],
@@ -702,54 +697,44 @@ class _NewInPageState extends State<NewInPage> {
       );
     }
 
+    // DESKTOP — same price labels as filter logic
     return Row(
       children: [
         SizedBox(width: 180, child: _buildCategoryDropdown()),
-
         const SizedBox(width: 10),
-
         SizedBox(
           width: 180,
           child: _buildDropdown(
             value: selectedPrice,
-            items: const ["All Prices", "Under 50", "50 - 100", "Over 100"],
+            items: const [
+              'All Prices',
+              'Under 50,000',
+              '50,000 - 100,000',
+              'Over 100,000',
+            ],
             onChanged: (value) {
               setState(() {
                 selectedPrice = value!;
+                _currentPage = 1;
               });
             },
           ),
         ),
-
         const SizedBox(width: 10),
-
         SizedBox(
           width: 180,
           child: _buildDropdown(
             value: selectedSort,
-            items: const [
-              "Newest",
-              "Price: Low to High",
-              "Price: High to Low",
-              "Rating",
-            ],
+            items: const ['Newest', 'Price: Low to High', 'Price: High to Low'],
             onChanged: (value) {
               setState(() {
                 selectedSort = value!;
+                _currentPage = 1;
               });
             },
           ),
         ),
-
         const Spacer(),
-
-        // Text(
-        //   "Showing 1–${filteredProducts.length} of ${allProducts.length} results",
-        //   style: const TextStyle(
-        //     fontSize: 11,
-        //     color: Colors.black54,
-        //   ),
-        // ),
       ],
     );
   }

@@ -21,11 +21,12 @@ import 'new_in.dart';
 import 'common/favorite_helper.dart';
 
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
-import 'package:http/browser_client.dart' show BrowserClient;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../services/http_client/http_client_factory.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class SellerListingPage extends StatefulWidget {
   final int? sellerId;
@@ -229,40 +230,41 @@ class _SellerListingPageState extends State<SellerListingPage> {
 
     setState(() => chatContactsLoading = true);
 
+    final authService = context.read<AuthService>();
+
     try {
       final url = Uri.parse(
         'https://www.capital-sys.net/CKMMallAPI/api/User/getbusinesscontactsbyuserid/$sellerId',
       );
 
-      late http.Response response;
+      final headers = <String, String>{'Accept': 'application/json'};
 
-      if (kIsWeb) {
-        final client = BrowserClient()..withCredentials = true;
-
-        try {
-          response = await client.get(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      } else {
-        final authService = context.read<AuthService>();
-
-        final headers = <String, String>{'Accept': 'application/json'};
-
+      // Android / iOS: attach authentication cookie manually.
+      // Web: BrowserClient handles cookies automatically.
+      if (!kIsWeb) {
         final cookie = authService.authCookie;
 
         if (cookie != null && cookie.isNotEmpty) {
           headers['Cookie'] = cookie;
         }
+      }
 
-        response = await http.get(url, headers: headers);
+      final client = createHttpClient();
+
+      late http.Response response;
+
+      try {
+        response = await client.get(url, headers: headers);
+      } finally {
+        client.close();
       }
 
       debugPrint('Business Contacts Status: ${response.statusCode}');
       debugPrint('Business Contacts Response: ${response.body}');
+
+      if (response.statusCode == 401) {
+        throw Exception('Unauthorized (401). Please log in again.');
+      }
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -286,7 +288,6 @@ class _SellerListingPageState extends State<SellerListingPage> {
 
       if (!mounted) return;
 
-      // Same logic as ProductDetailPage:
       // Show one contact per type, preferring primary contacts.
       final Map<String, SellerBusinessContact> uniqueContacts = {};
 

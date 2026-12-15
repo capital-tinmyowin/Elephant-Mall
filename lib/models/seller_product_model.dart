@@ -15,17 +15,11 @@ class SellerProduct {
 
   factory SellerProduct.fromJson(Map<String, dynamic> json) {
     return SellerProduct(
-      productId: int.tryParse(
-            json['productId']?.toString() ?? '0',
-          ) ??
-          0,
+      productId: int.tryParse(json['productId']?.toString() ?? '0') ?? 0,
 
       productName: json['productName']?.toString() ?? '',
 
-      price: double.tryParse(
-            json['price']?.toString() ?? '0',
-          ) ??
-          0.0,
+      price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
 
       imageUrl: json['imageUrl']?.toString() ?? '',
 

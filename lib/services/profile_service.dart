@@ -2,16 +2,61 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/browser_client.dart' show BrowserClient;
 import 'package:image_picker/image_picker.dart';
+import 'package:http_parser/http_parser.dart';
 
 import '../models/profile_model.dart';
 import 'auth_service.dart';
-import 'package:http_parser/http_parser.dart'; // for MediaType
+import 'http_client/http_client_factory.dart';
 
 class ProfileService {
   static const String _profileUrl =
       'https://www.capital-sys.net/CKMMallAPI/api/User/profile';
+
+  // ============================================================
+  // HTTP CLIENT FACTORY
+  // ============================================================
+
+  http.Client _createClient() => createHttpClient();
+
+  Future<http.Response> _sendRequest(http.BaseRequest request) async {
+    request.headers['Accept'] = 'application/json';
+
+    // Android / iOS: attach the saved authentication cookie.
+    // Web: BrowserClient handles cookies through withCredentials.
+    if (!kIsWeb) {
+      final cookie = authService.authCookie;
+
+      if (cookie != null && cookie.isNotEmpty) {
+        request.headers['Cookie'] = cookie;
+        debugPrint('PROFILE AUTH: Cookie attached.');
+      } else {
+        debugPrint('PROFILE AUTH WARNING: No authentication cookie.');
+      }
+    }
+
+    final client = _createClient();
+
+    try {
+      final streamedResponse = await client.send(request);
+      return await http.Response.fromStream(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<http.Response> _sendJsonRequest({
+    required String method,
+    required Uri url,
+    required String body,
+  }) async {
+    final request = http.Request(method, url);
+
+    request.headers['Content-Type'] = 'application/json';
+    request.body = body;
+
+    return _sendRequest(request);
+  }
 
   // static const String _uploadAvatarUrl =
   //     'https://www.capital-sys.net/CKMMallAPI/api/User/UploadAvatar';
@@ -23,9 +68,7 @@ class ProfileService {
 
   ProfileService({required this.authService});
 
-  // ============================================================
   // GET PROFILE
-  // ============================================================
   Future<ProfileModel> fetchProfile() async {
     final url = Uri.parse(_profileUrl);
 
@@ -34,39 +77,8 @@ class ProfileService {
     debugPrint('URL: $url');
     debugPrint('Platform: ${kIsWeb ? "Web" : "Mobile"}');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient()..withCredentials = true;
-
-      try {
-        response = await client.get(
-          url,
-          headers: const {'Accept': 'application/json'},
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{'Accept': 'application/json'};
-
-      final cookie = authService.authCookie;
-
-      if (cookie != null && cookie.isNotEmpty) {
-        headers['Cookie'] = cookie;
-        debugPrint('PROFILE AUTH: Cookie attached.');
-      } else {
-        debugPrint('PROFILE AUTH WARNING: No authentication cookie.');
-      }
-
-      final client = http.Client();
-
-      try {
-        response = await client.get(url, headers: headers);
-      } finally {
-        client.close();
-      }
-    }
+    final request = http.Request('GET', url);
+    final response = await _sendRequest(request);
 
     debugPrint('PROFILE STATUS: ${response.statusCode}');
     debugPrint('PROFILE BODY: ${response.body}');
@@ -99,7 +111,6 @@ class ProfileService {
 
     return ProfileModel.fromJson(decoded);
   }
-
   // AVATAR AND COVER UPLOAD
 
   static const String _uploadAvatarUrl =
@@ -129,29 +140,17 @@ class ProfileService {
     }
 
     final originalName = image.name.trim();
+
     final filename =
         (originalName.isNotEmpty && !originalName.startsWith('blob:'))
         ? originalName
-        : 'avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        : '${fieldName}_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
     final request = http.MultipartRequest('POST', url);
-    request.headers['Accept'] = 'application/json';
-
-    if (kIsWeb) {
-      debugPrint('PROFILE UPLOAD AUTH: Browser credentials enabled.');
-    } else {
-      final cookie = authService.authCookie;
-      if (cookie != null && cookie.isNotEmpty) {
-        request.headers['Cookie'] = cookie;
-        debugPrint('PROFILE UPLOAD AUTH: Cookie attached.');
-      } else {
-        debugPrint('PROFILE UPLOAD AUTH: No authentication cookie found.');
-      }
-    }
 
     request.files.add(
       http.MultipartFile.fromBytes(
-        fieldName, // "avatar" or "cover"
+        fieldName,
         imageBytes,
         filename: filename,
         contentType: MediaType('image', 'jpeg'),
@@ -168,25 +167,7 @@ class ProfileService {
     debugPrint('===================================================');
 
     try {
-      late http.Response response;
-
-      if (kIsWeb) {
-        final client = BrowserClient()..withCredentials = true;
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      } else {
-        final client = http.Client();
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      }
+      final response = await _sendRequest(request);
 
       debugPrint('========== PROFILE IMAGE UPLOAD RESPONSE ==========');
       debugPrint('Status: ${response.statusCode}');
@@ -221,6 +202,7 @@ class ProfileService {
       debugPrint('Error: $e');
       debugPrint('Stack trace: $stackTrace');
       debugPrint('================================================');
+
       rethrow;
     }
   }
@@ -251,38 +233,11 @@ class ProfileService {
     debugPrint('Body: $body');
     debugPrint('=============================================');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient()..withCredentials = true;
-      try {
-        response = await client.put(
-          url,
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: body,
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      };
-      final cookie = authService.authCookie;
-      if (cookie != null && cookie.isNotEmpty) {
-        headers['Cookie'] = cookie;
-      }
-      final client = http.Client();
-      try {
-        response = await client.put(url, headers: headers, body: body);
-      } finally {
-        client.close();
-      }
-    }
+    final response = await _sendJsonRequest(
+      method: 'PUT',
+      url: url,
+      body: body,
+    );
 
     debugPrint('UPDATE BUSINESS STATUS: ${response.statusCode}');
     debugPrint('UPDATE BUSINESS BODY: ${response.body}');
@@ -335,43 +290,11 @@ class ProfileService {
     debugPrint('Body: $body');
     debugPrint('=============================================');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient()..withCredentials = true;
-
-      try {
-        response = await client.put(
-          url,
-          headers: const {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: body,
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      };
-
-      final cookie = authService.authCookie;
-      if (cookie != null && cookie.isNotEmpty) {
-        headers['Cookie'] = cookie;
-      }
-
-      final client = http.Client();
-
-      try {
-        response = await client.put(url, headers: headers, body: body);
-      } finally {
-        client.close();
-      }
-    }
-
+    final response = await _sendJsonRequest(
+      method: 'PUT',
+      url: url,
+      body: body,
+    );
     debugPrint('UPDATE PERSONAL STATUS: ${response.statusCode}');
     debugPrint('UPDATE PERSONAL BODY: ${response.body}');
 
@@ -411,53 +334,18 @@ class ProfileService {
     );
 
     final body = jsonEncode({'bio': description});
-    
+
     debugPrint('========== UPDATE BIO REQUEST ==========');
     debugPrint('Method: PATCH');
     debugPrint('URL: $url');
     debugPrint('Body: $body');
     debugPrint('========================================');
 
-    late http.Response response;
-
-    if (kIsWeb) {
-      final client = BrowserClient()..withCredentials = true;
-      try {
-        response = await client.patch(
-          // ← PATCH
-          url,
-          headers: const {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: body,
-        );
-      } finally {
-        client.close();
-      }
-    } else {
-      final headers = <String, String>{
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      };
-
-      final cookie = authService.authCookie;
-      if (cookie != null && cookie.isNotEmpty) {
-        headers['Cookie'] = cookie;
-      }
-
-      final client = http.Client();
-      try {
-        response = await client.patch(
-          url,
-          headers: headers,
-          body: body,
-        ); // ← PATCH
-      } finally {
-        client.close();
-      }
-    }
-
+    final response = await _sendJsonRequest(
+      method: 'PATCH',
+      url: url,
+      body: body,
+    );
     debugPrint('UPDATE BIO STATUS: ${response.statusCode}');
     debugPrint('UPDATE BIO BODY: ${response.body}');
 

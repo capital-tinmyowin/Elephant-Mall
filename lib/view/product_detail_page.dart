@@ -804,7 +804,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: Text(isFav ? 'Remove From Favourite' : 'Add to Favourite'),
+                child: Text(
+                  isFav ? 'Remove From Favourite' : 'Add to Favourite',
+                ),
               );
             },
           ),
@@ -897,10 +899,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           // Remove spaces and dashes, but keep the + for international format
           final cleanPhone = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
           uri = Uri.parse('tel:$cleanPhone');
-          
+
           debugPrint('📞 Attempting to call: $cleanPhone');
-        } 
-        else if (type == 'messenger') {
+        } else if (type == 'messenger') {
           String cleanValue = value.trim();
 
           // 1. If the user pasted a full Facebook URL, extract just the username part
@@ -1298,10 +1299,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
 
     return Container(
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 8,vertical: 8),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.grey[400]!),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey[400]!),
       ),
       child: Center(
         child: Column(
@@ -1314,7 +1315,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 12),
-            
+
             Stack(
               children: [
                 // The Horizontal List
@@ -1390,7 +1391,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     },
                   ),
                 ),
-        
+
                 // LEFT ARROW
                 Positioned(
                   left: 0,
@@ -1410,16 +1411,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           color: Colors.white.withOpacity(0.9),
                           shape: BoxShape.circle,
                           boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 4,
+                            ),
                           ],
                         ),
                         padding: const EdgeInsets.all(4),
-                        child: const Icon(Icons.chevron_left, color: Colors.black),
+                        child: const Icon(
+                          Icons.chevron_left,
+                          color: Colors.black,
+                        ),
                       ),
                     ),
                   ),
                 ),
-        
+
                 // RIGHT ARROW
                 Positioned(
                   right: 0,
@@ -1439,11 +1446,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           color: Colors.white.withOpacity(0.9),
                           shape: BoxShape.circle,
                           boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 4),
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 4,
+                            ),
                           ],
                         ),
                         padding: const EdgeInsets.all(4),
-                        child: const Icon(Icons.chevron_right, color: Colors.black),
+                        child: const Icon(
+                          Icons.chevron_right,
+                          color: Colors.black,
+                        ),
                       ),
                     ),
                   ),

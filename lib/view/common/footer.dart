@@ -55,9 +55,12 @@ class CommonFooter extends StatelessWidget {
           context.go('/');
         },
       },
-      {'label': 'Products', 'onTap': () {
-        context.go('/sale');
-      }},
+      {
+        'label': 'Products',
+        'onTap': () {
+          context.go('/sale');
+        },
+      },
       {'label': 'About Us', 'onTap': () {}},
       {'label': 'Guide', 'onTap': () {}},
       {'label': 'Reviews', 'onTap': () {}},

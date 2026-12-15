@@ -11,16 +11,17 @@ class Category {
 
   factory Category.fromJson(Map<String, dynamic> json) {
     // Get image from multiple possible fields
-    String imagePath = json['categoryImageUrl'] ?? 
-                       json['photoPath'] ?? 
-                       json['imageUrl'] ?? 
-                       json['icon'] ?? 
-                       '';
-    
+    String imagePath =
+        json['categoryImageUrl'] ??
+        json['photoPath'] ??
+        json['imageUrl'] ??
+        json['icon'] ??
+        '';
+
     if (imagePath.isEmpty) {
       imagePath = 'assets/images/placeholders/category_placeholder.jpg';
     }
-    
+
     return Category(
       categoryId: json['id'] ?? json['categoryId'] ?? 0,
       categoryName: json['name'] ?? json['categoryName'] ?? '',

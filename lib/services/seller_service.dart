@@ -1,6 +1,6 @@
 final Map<String, dynamic> sellerData = {
   "Username": "John Corner",
-  "userID" : 1,
+  "userID": 1,
   "items": [
     {
       "productCode": 1,

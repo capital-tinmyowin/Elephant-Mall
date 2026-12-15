@@ -46,8 +46,8 @@ class ProfileModel {
     final roles = rawRoles is List
         ? rawRoles.map((value) => value.toString()).toList()
         : rawRoles == null || rawRoles.toString().isEmpty
-            ? <String>[]
-            : <String>[rawRoles.toString()];
+        ? <String>[]
+        : <String>[rawRoles.toString()];
 
     return ProfileModel(
       userId: _asInt(json['userId']),
@@ -72,7 +72,8 @@ class ProfileModel {
     );
   }
 
-  static String _asString(dynamic value) => value == null ? '' : value.toString();
+  static String _asString(dynamic value) =>
+      value == null ? '' : value.toString();
 
   static int? _asInt(dynamic value) {
     if (value is int) return value;

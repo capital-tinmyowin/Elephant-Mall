@@ -3,21 +3,18 @@ import 'dart:convert';
 import 'package:elephant_mall/services/Category_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/browser_client.dart' show BrowserClient;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../models/product.dart';
+import 'package:http/http.dart' as http;
+import 'http_client/http_client_factory.dart';
 
 class AuthService extends ChangeNotifier {
   static const String _baseUrl = 'https://www.capital-sys.net/CKMMallAPI/api';
   //  Platform-aware HTTP client
   // Web: BrowserClient with cookies enabled
   // Mobile: standard http.Client (cookies handled manually if needed)
-  final http.Client _client = kIsWeb
-      ? (BrowserClient()..withCredentials = true)
-      : http.Client();
-
+  final http.Client _client = createHttpClient();
   //  Cookie storage (mobile fallback — on web, browser handles it)
   String? _authCookie;
   String? get authCookie => _authCookie;
@@ -102,6 +99,7 @@ class AuthService extends ChangeNotifier {
     _stopSessionHeartbeat();
     super.dispose();
   }
+
   // ============= REGISTER =============
   Future<bool> register(
     String fullName,
@@ -142,7 +140,9 @@ class AuthService extends ChangeNotifier {
         if (isSuccess) {
           _token = data['token'];
           final rawRole = data['name'] ?? data['userName'];
-          final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+          final parsedRole = rawRole is List
+              ? rawRole.join(', ')
+              : rawRole?.toString();
           _currentUser = User(
             id: userId is int ? userId : int.tryParse(userId.toString()) ?? 0,
             username: data['userName'] ?? generatedUsername,
@@ -180,7 +180,7 @@ class AuthService extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
-    
+
     try {
       final response = await _client
           .post(
@@ -212,7 +212,9 @@ class AuthService extends ChangeNotifier {
 
         if (isSuccess) {
           final rawRole = data['name'] ?? data['userName'];
-          final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+          final parsedRole = rawRole is List
+              ? rawRole.join(', ')
+              : rawRole?.toString();
           _currentUser = User(
             id: loginId is int
                 ? loginId
@@ -226,7 +228,10 @@ class AuthService extends ChangeNotifier {
           await prefs.setBool(_kLoggedInKey, true);
           await prefs.setInt(_kUserIdKey, _currentUser!.id);
           await prefs.setString(_kUserEmailKey, email);
-          await prefs.setString('user_role', parsedRole ?? ''); // Always save, even if empty
+          await prefs.setString(
+            'user_role',
+            parsedRole ?? '',
+          ); // Always save, even if empty
           await prefs.setString('user_name', data['name'] ?? '');
           if (_authCookie != null) {
             await prefs.setString(_kAuthCookieKey, _authCookie!);
@@ -318,6 +323,7 @@ class AuthService extends ChangeNotifier {
     debugPrint('[AuthService] Session expired — auto logout');
     await _doLogout(notifyBackend: false);
   }
+
   Future<void> _handleSessionExpired() => handleSessionExpired();
 
   // ============= FAVORITES =============
@@ -586,6 +592,7 @@ class AuthService extends ChangeNotifier {
       return false;
     }
   }
+
   Future<void> _syncUserRoleFromProfile() async {
     if (_currentUser == null) return;
 
@@ -599,10 +606,12 @@ class AuthService extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        
+
         // The profile response has "name": "Administrator"
         final rawRole = data['name'] ?? data['role'] ?? data['userName'];
-        final parsedRole = rawRole is List ? rawRole.join(', ') : rawRole?.toString();
+        final parsedRole = rawRole is List
+            ? rawRole.join(', ')
+            : rawRole?.toString();
         final userName = data['name'] ?? data['userName'] ?? '';
 
         _currentUser = User(
@@ -617,7 +626,7 @@ class AuthService extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('user_role', parsedRole ?? '');
         await prefs.setString('user_name', userName);
-        
+
         notifyListeners();
       }
     } catch (e) {
@@ -726,25 +735,15 @@ class AuthService extends ChangeNotifier {
       print('--- SEARCH REQUEST ---');
       print('URL: $url');
 
-      // 👇 THE CRITICAL FIX FOR WEB COOKIES 👇
-      http.Response response;
-      if (kIsWeb) {
-        // Create a fresh BrowserClient just for this request to ensure cookies are sent
-        final browserClient = BrowserClient();
-        browserClient.withCredentials = true;
+      //  THE CRITICAL FIX FOR WEB COOKIES
 
-        response = await browserClient
-            .get(url, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else {
-        response = await _client
-            .get(url, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      }
+      final response = await _client
+          .get(url, headers: headers)
+          .timeout(const Duration(seconds: 15));
 
-      print('--- SEARCH RESPONSE ---');
-      print('Status: ${response.statusCode}');
-      print('Body: ${response.body}');
+      debugPrint('--- SEARCH RESPONSE ---');
+      debugPrint('Status: ${response.statusCode}');
+      debugPrint('Body: ${response.body}');
 
       if (response.statusCode == 200) {
         return json.decode(response.body) as Map<String, dynamic>;
@@ -757,7 +756,6 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> recordUserSearch(String searchTerm) async {
-    // Don't record empty searches
     if (searchTerm.trim().isEmpty) return;
 
     try {
@@ -768,39 +766,21 @@ class AuthService extends ChangeNotifier {
         'Content-Type': 'application/json',
       };
 
-      // Mobile cookie fallback
       if (!kIsWeb && _authCookie != null) {
         headers['Cookie'] = _authCookie!;
       }
 
       final body = json.encode({"searchTerm": searchTerm.trim()});
 
-      //  THE CRITICAL FIX FOR WEB COOKIES
-      http.Response response;
-      if (kIsWeb) {
-        final browserClient = BrowserClient();
-        browserClient.withCredentials = true;
+      final response = await _client
+          .post(url, headers: headers, body: body)
+          .timeout(const Duration(seconds: 15));
 
-        response = await browserClient
-            .post(url, headers: headers, body: body)
-            .timeout(const Duration(seconds: 10));
-      } else {
-        response = await _client
-            .post(url, headers: headers, body: body)
-            .timeout(const Duration(seconds: 10));
-      }
-
-      //  ONLY PRINT TO CONSOLE, NO UI CHANGES
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        debugPrint(' Search Recorded: ${response.body}');
-      } else {
-        debugPrint(
-          ' Failed to record search. Status: ${response.statusCode}, Body: ${response.body}',
-        );
-      }
+      debugPrint('--- RECORD SEARCH RESPONSE ---');
+      debugPrint('Status: ${response.statusCode}');
+      debugPrint('Body: ${response.body}');
     } catch (e) {
-      // Catch errors silently so it doesn't crash the search flow
-      debugPrint(' Error recording search: $e');
+      debugPrint('Error recording search: $e');
     }
   }
 }

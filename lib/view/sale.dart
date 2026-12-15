@@ -28,7 +28,6 @@ class _SalePageState extends State<SalePage> {
   String selectedDiscount = 'Discount %';
   String selectedPrice = 'Price Range';
   String selectedSort = 'Newest';
-  
 
   List<SaleModel> allProducts = [];
   static const int pageSize = 18;
@@ -213,7 +212,6 @@ class _SalePageState extends State<SalePage> {
                         // const SizedBox(height: 5),
 
                         // _buildHeroBanner(mobileView),
-
                         const SizedBox(height: 10),
 
                         _buildFilterRow(mobileView),
@@ -1250,7 +1248,10 @@ class _SalePageState extends State<SalePage> {
     if (confirmed != true || !mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Deleting product...'), duration: Duration(seconds: 2)),
+      const SnackBar(
+        content: Text('Deleting product...'),
+        duration: Duration(seconds: 2),
+      ),
     );
 
     final apiService = context.read<ApiService>();
@@ -1264,11 +1265,17 @@ class _SalePageState extends State<SalePage> {
         allProducts.removeWhere((p) => p.productId == productId);
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Product deleted successfully.'), backgroundColor: Colors.green),
+        const SnackBar(
+          content: Text('Product deleted successfully.'),
+          backgroundColor: Colors.green,
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to delete product.'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Failed to delete product.'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

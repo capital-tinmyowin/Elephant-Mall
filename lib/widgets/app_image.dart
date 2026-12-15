@@ -24,16 +24,15 @@ class AppImage extends StatelessWidget {
     }
 
     // For Pinterest images, force proxy
-     bool isAlreadyProxied = imageUrl.contains('/image/proxy');
-    
+    bool isAlreadyProxied = imageUrl.contains('/image/proxy');
+
     // If it's a Pinterest image and NOT already proxied, add proxy
     String finalUrl = imageUrl;
-    if (!isAlreadyProxied && 
+    if (!isAlreadyProxied &&
         (imageUrl.contains('pinimg.com') || imageUrl.contains('pinterest'))) {
       // Don't encode again - the proxiedImageUrl already encoded it
       finalUrl = imageUrl;
     }
-
 
     if (finalUrl.startsWith('http://') || finalUrl.startsWith('https://')) {
       return _buildNetworkImage(finalUrl);
@@ -110,10 +109,7 @@ class AppImage extends StatelessWidget {
           if (height != null && height! > 80)
             Text(
               'Image not found',
-              style: TextStyle(
-                fontSize: 10,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 10, color: Colors.grey[500]),
               maxLines: 1,
             ),
         ],

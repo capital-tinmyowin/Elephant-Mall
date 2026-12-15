@@ -73,8 +73,8 @@ class _SearchPageState extends State<SearchPage> {
       if (result != null) {
         // 1. Get products (standard)
         final List<dynamic> productsJson = result['products'] ?? [];
-        
-        // 2. Get categories. 
+
+        // 2. Get categories.
         // THE FIX: For CategoryDetails, the backend puts products inside the "categories" key!
         final List<dynamic> categoriesJson = result['categories'] ?? [];
 
@@ -84,7 +84,12 @@ class _SearchPageState extends State<SearchPage> {
             double price = 0.0;
             final rawPrice = json['price'];
             if (rawPrice is num) price = rawPrice.toDouble();
-            if (rawPrice is String) price = double.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+            if (rawPrice is String)
+              price =
+                  double.tryParse(
+                    rawPrice.replaceAll(RegExp(r'[^0-9.]'), ''),
+                  ) ??
+                  0.0;
 
             return Product(
               productId: json['productId'] ?? 0,
@@ -97,13 +102,20 @@ class _SearchPageState extends State<SearchPage> {
           }).toList();
 
           // THE FIX: Check if "categories" actually contains products (from CategoryDetails)
-          if (parsedProducts.isEmpty && categoriesJson.isNotEmpty && categoriesJson.first.containsKey('productId')) {
+          if (parsedProducts.isEmpty &&
+              categoriesJson.isNotEmpty &&
+              categoriesJson.first.containsKey('productId')) {
             // It's actually a list of products!
             parsedProducts = categoriesJson.map((json) {
               double price = 0.0;
               final rawPrice = json['price'];
               if (rawPrice is num) price = rawPrice.toDouble();
-              if (rawPrice is String) price = double.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+              if (rawPrice is String)
+                price =
+                    double.tryParse(
+                      rawPrice.replaceAll(RegExp(r'[^0-9.]'), ''),
+                    ) ??
+                    0.0;
 
               return Product(
                 productId: json['productId'] ?? 0,

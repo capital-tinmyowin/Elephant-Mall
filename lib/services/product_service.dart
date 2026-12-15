@@ -1,15 +1,14 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
-import 'package:http/browser_client.dart' show BrowserClient;
+import 'package:http_parser/http_parser.dart';
 
 import '../models/Category.dart';
 import '../models/product_variant.dart';
 import '../models/sell_product_model.dart';
 import '../models/business_contact.dart';
 import '../services/auth_service.dart';
-import 'package:http_parser/http_parser.dart'; // for MediaType
+import 'http_client/http_client_factory.dart';
 
 class ProductApiResponse {
   final bool success;
@@ -135,6 +134,61 @@ class CategoryNode {
 }
 
 class ProductService {
+  // ============================================================
+  // SHARED HTTP CLIENT
+  // ============================================================
+
+  http.Client _createClient() {
+    return createHttpClient();
+  }
+
+  Map<String, String> _headers({
+    AuthService? authService,
+    bool jsonContent = false,
+  }) {
+    final headers = <String, String>{'Accept': 'application/json'};
+
+    if (jsonContent) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    // Android / iOS: Attach authentication cookie manually.
+    // Web: BrowserClient handles cookies automatically.
+    if (!kIsWeb &&
+        authService?.authCookie != null &&
+        authService!.authCookie!.isNotEmpty) {
+      headers['Cookie'] = authService.authCookie!;
+    }
+
+    return headers;
+  }
+
+  /// Sends multipart POST/PUT requests on both Web and Android.
+  Future<http.Response> _sendMultipartRequest({
+    required http.MultipartRequest request,
+    required AuthService authService,
+  }) async {
+    if (!kIsWeb) {
+      final cookie = authService.authCookie;
+
+      if (cookie != null && cookie.isNotEmpty) {
+        request.headers['Cookie'] = cookie;
+        debugPrint('MULTIPART AUTH: Cookie attached.');
+      } else {
+        debugPrint('MULTIPART AUTH: No authentication cookie found.');
+      }
+    }
+
+    final client = _createClient();
+
+    try {
+      final streamedResponse = await client.send(request);
+      return await http.Response.fromStream(streamedResponse);
+    } finally {
+      client.close();
+    }
+  }
+
   // SAMPLE BUYER CONTACT METHODS
   final List<BuyerContactMethod> _buyerContactMethods = [
     BuyerContactMethod(methodId: 1, methodName: 'Contact 1', userId: 1),
@@ -193,7 +247,6 @@ class ProductService {
     return path;
   }
 
-  // GET BUYER CONTACT METHODS / GROUP IDS
   Future<List<BuyerContactMethod>> getBuyerContactMethods({
     required AuthService authService,
   }) async {
@@ -201,37 +254,13 @@ class ProductService {
       'https://www.capital-sys.net/CKMMallAPI/api/User/contact-groupId',
     );
 
+    final client = _createClient();
+
     try {
-      late http.Response response;
-
-      if (kIsWeb) {
-        final client = BrowserClient();
-        client.withCredentials = true;
-
-        try {
-          response = await client.get(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      } else {
-        final headers = <String, String>{'Accept': 'application/json'};
-
-        final cookie = authService.authCookie;
-        if (cookie != null && cookie.isNotEmpty) {
-          headers['Cookie'] = cookie;
-        }
-
-        final client = http.Client();
-
-        try {
-          response = await client.get(url, headers: headers);
-        } finally {
-          client.close();
-        }
-      }
+      final response = await client.get(
+        url,
+        headers: _headers(authService: authService),
+      );
 
       if (response.statusCode == 401) {
         throw Exception('Unauthorized (401). Please log in again.');
@@ -268,6 +297,8 @@ class ProductService {
       debugPrint('getBuyerContactMethods error: $e');
       debugPrint(st.toString());
       rethrow;
+    } finally {
+      client.close();
     }
   }
 
@@ -279,37 +310,18 @@ class ProductService {
       'https://www.capital-sys.net/CKMMallAPI/api/User/getcontactinfoByGroupId/$groupId',
     );
 
-    try {
-      http.Response response;
+    final client = _createClient();
 
-      if (kIsWeb) {
-        final client = BrowserClient();
-        client.withCredentials = true;
-        try {
-          response = await client.get(
-            url,
-            headers: {'Accept': 'application/json'},
-          );
-        } finally {
-          client.close();
-        }
-      } else {
-        final headers = <String, String>{'Accept': 'application/json'};
-        if (authService.authCookie != null &&
-            authService.authCookie!.isNotEmpty) {
-          headers['Cookie'] = authService.authCookie!;
-        }
-        final client = http.Client();
-        try {
-          response = await client.get(url, headers: headers);
-        } finally {
-          client.close();
-        }
-      }
+    try {
+      final response = await client.get(
+        url,
+        headers: _headers(authService: authService),
+      );
 
       if (response.statusCode == 401) {
         throw Exception('Unauthorized (401)');
       }
+
       if (response.statusCode != 200) {
         throw Exception('Failed to load contact info: ${response.statusCode}');
       }
@@ -325,9 +337,13 @@ class ProductService {
         final matches = contacts
             .where((c) => c.typeKey == type.toLowerCase())
             .toList();
+
         if (matches.isEmpty) return '';
+
         final primary = matches.where((c) => c.isPrimary);
+
         if (primary.isNotEmpty) return primary.first.value;
+
         return matches.first.value;
       }
 
@@ -336,15 +352,16 @@ class ProductService {
         telegram: pick('Telegram'),
         viber: pick('Viber'),
         messenger: pick('Messenger'),
-        location: '', // API does not return location
+        location: '',
       );
     } catch (e) {
       debugPrint('getBuyerContactDetail error: $e');
       rethrow;
+    } finally {
+      client.close();
     }
   }
 
-  // FIND SELL PRODUCT BY PRODUCT CODE
   Future<SellProductModel?> getSellProductByCode(int productId) async {
     final url = Uri.parse(
       'https://www.capital-sys.net/CKMMallAPI/api/Product/GetProductByProductID/$productId',
@@ -352,20 +369,26 @@ class ProductService {
 
     debugPrint('GET PRODUCT URL: $url');
 
-    final response = await http.get(
-      url,
-      headers: {'Content-Type': 'application/json'},
-    );
+    final client = _createClient();
 
-    debugPrint('Get product failed: ${response.statusCode} - ${response.body}');
+    try {
+      final response = await client.get(
+        url,
+        headers: {'Accept': 'application/json'},
+      );
 
-    if (response.statusCode == 200) {
-      return SellProductModel.fromJson(jsonDecode(response.body));
+      debugPrint(
+        'Get product response: ${response.statusCode} - ${response.body}',
+      );
+
+      if (response.statusCode == 200) {
+        return SellProductModel.fromJson(jsonDecode(response.body));
+      }
+
+      return null;
+    } finally {
+      client.close();
     }
-
-    debugPrint('Get product failed: ${response.statusCode} - ${response.body}');
-
-    return null;
   }
 
   // CREATE PRODUCT
@@ -417,6 +440,7 @@ class ProductService {
       'location': location,
       'price': price,
       'discountPrice': discountPrice ?? '0',
+      'quantity': quantity,
       'condition': condition,
       'status': status,
       'businessContactGroupId': businessContactGroupId,
@@ -460,36 +484,10 @@ class ProductService {
     debugPrint('========================================');
 
     try {
-      http.Response response;
-
-      if (kIsWeb) {
-        final client = BrowserClient();
-        client.withCredentials = true;
-
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      } else {
-        if (authService.authCookie != null &&
-            authService.authCookie!.isNotEmpty) {
-          request.headers['Cookie'] = authService.authCookie!;
-          debugPrint('CREATE AUTH: Authentication cookie attached.');
-        } else {
-          debugPrint('CREATE AUTH: No authentication cookie found.');
-        }
-
-        final client = http.Client();
-
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      }
+      final response = await _sendMultipartRequest(
+        request: request,
+        authService: authService,
+      );
 
       debugPrint('========== CREATE API RESPONSE ==========');
       debugPrint('Status Code: ${response.statusCode}');
@@ -529,9 +527,7 @@ class ProductService {
 
         return ProductApiResponse(
           success: response.statusCode >= 200 && response.statusCode < 300,
-          message: response.body.isNotEmpty
-              ? response.body
-              : 'Failed to create product.',
+          message: response.body,
           statusCode: response.statusCode,
         );
       }
@@ -676,37 +672,10 @@ class ProductService {
     debugPrint('Product request: ${request.fields['product']}');
 
     try {
-      late http.Response response;
-
-      if (kIsWeb) {
-        final client = BrowserClient();
-        client.withCredentials = true;
-
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      } else {
-        final cookie = authService.authCookie;
-
-        if (cookie != null && cookie.isNotEmpty) {
-          request.headers['Cookie'] = cookie;
-          debugPrint('UPDATE AUTH: Cookie attached.');
-        } else {
-          debugPrint('UPDATE AUTH: No authentication cookie found.');
-        }
-
-        final client = http.Client();
-
-        try {
-          final streamedResponse = await client.send(request);
-          response = await http.Response.fromStream(streamedResponse);
-        } finally {
-          client.close();
-        }
-      }
+      final response = await _sendMultipartRequest(
+        request: request,
+        authService: authService,
+      );
 
       debugPrint('========== UPDATE API RESPONSE ==========');
       debugPrint('Status Code: ${response.statusCode}');
@@ -794,8 +763,10 @@ class ProductService {
 
     debugPrint('GET SUBCATEGORIES URL: $url');
 
+    final client = _createClient();
+
     try {
-      final response = await http.get(
+      final response = await client.get(
         url,
         headers: {'Accept': 'application/json'},
       );
@@ -810,6 +781,7 @@ class ProductService {
       }
 
       final decoded = jsonDecode(response.body);
+
       if (decoded is! List) {
         throw Exception('Invalid subcategories response (expected list).');
       }
@@ -822,6 +794,8 @@ class ProductService {
       debugPrint('getSubcategoriesByCategoryId error: $e');
       debugPrint('$st');
       rethrow;
+    } finally {
+      client.close();
     }
   }
 
@@ -831,8 +805,10 @@ class ProductService {
       'https://www.capital-sys.net/CKMMallAPI/api/Category/GetMainProductCategories';
 
   Future<List<Category>> getCategories() async {
+    final client = _createClient();
+
     try {
-      final response = await http.get(
+      final response = await client.get(
         Uri.parse(_categoryUrl),
         headers: {'Accept': 'application/json'},
       );
@@ -842,6 +818,7 @@ class ProductService {
       }
 
       final decoded = jsonDecode(response.body);
+
       if (decoded is! List) {
         throw Exception('Invalid categories response (expected list).');
       }
@@ -851,26 +828,30 @@ class ProductService {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
-      // Root nodes: parentId == 0 or name == "root"
       final rootIds = <int>{};
+
       for (final row in rows) {
         final name = (row['name'] ?? '').toString().toLowerCase().trim();
+
         final parentId = int.tryParse(row['parentId']?.toString() ?? '') ?? -1;
+
         final id = int.tryParse(row['id']?.toString() ?? '') ?? 0;
+
         if (parentId == 0 || name == 'root') {
           rootIds.add(id);
         }
       }
 
-      // Main categories = direct children of root
       final mainRows = rows.where((row) {
         final parentId = int.tryParse(row['parentId']?.toString() ?? '') ?? -1;
+
         final name = (row['name'] ?? '').toString().toLowerCase().trim();
+
         if (name == 'root') return false;
+
         return rootIds.contains(parentId);
       }).toList();
 
-      // Map API fields (id/name/image) to Category.fromJson expected keys
       final categories = mainRows.map((row) {
         final mapped = <String, dynamic>{
           'id': row['id'],
@@ -881,6 +862,7 @@ class ProductService {
           'photoPath': row['image'] ?? row['photoPath'] ?? '',
           'imageUrl': row['image'],
         };
+
         return Category.fromJson(mapped);
       }).toList();
 
@@ -891,9 +873,11 @@ class ProductService {
 
       return categories;
     } catch (e, stackTrace) {
-      print('CATEGORY ERROR: $e');
-      print(stackTrace);
+      debugPrint('CATEGORY ERROR: $e');
+      debugPrint('$stackTrace');
       rethrow;
+    } finally {
+      client.close();
     }
   }
 }

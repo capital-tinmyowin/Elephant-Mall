@@ -40,7 +40,7 @@ class BannerModel {
 //   final String productName;
 //   final String description;
 //   final double price;
-//   final String imagePath; 
+//   final String imagePath;
 //   final double rating;
 //   final int categoryId;
 //   final bool isActive;
@@ -50,7 +50,7 @@ class BannerModel {
 //     required this.productName,
 //     required this.description,
 //     required this.price,
-//     required this.imagePath,   
+//     required this.imagePath,
 //     required this.rating,
 //     required this.categoryId,
 //     required this.isActive,
@@ -62,7 +62,7 @@ class BannerModel {
 //       productName: json["productName"] ?? "",
 //       description: json["description"] ?? "",
 //       price: (json["price"] as num).toDouble(),
-//       imagePath: json["imagePath"] ?? "",    
+//       imagePath: json["imagePath"] ?? "",
 //       rating: (json["rating"] as num).toDouble(),
 //       categoryId: json["categoryId"] ?? 0,
 //       isActive: json["isActive"] ?? true,

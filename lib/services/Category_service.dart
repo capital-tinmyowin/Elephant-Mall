@@ -4,14 +4,16 @@ import 'package:elephant_mall/models/productImage.dart';
 import 'package:elephant_mall/models/product_variant.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import '../models/Category.dart';
 import '../models/product.dart';
 import '../models/cart_item.dart';
+import 'http_client/http_client_factory.dart';
 
 class ApiService extends ChangeNotifier {
   static const String baseUrl = 'http://localhost:5150/api';
+  final http.Client _client = createHttpClient();
+
   static String? _authCookie;
   static String? get authCookie => _authCookie;
   static void setAuthCookie(String? cookie) => _authCookie = cookie;
@@ -164,7 +166,7 @@ class ApiService extends ChangeNotifier {
   // ============= IMAGE PROXY =============
   // static String getProxiedImageUrl(String originalUrl) {
   //   if (originalUrl.isEmpty) return '';
-    
+
   //   if (originalUrl.contains('/image/proxy?url=')) return originalUrl;
   //   if (originalUrl.startsWith('assets/')) return originalUrl;
   //   if (originalUrl.startsWith('images/')) return 'assets/$originalUrl';
@@ -175,7 +177,7 @@ class ApiService extends ChangeNotifier {
   //     'gstatic.com', // encrypted-tbn*.gstatic.com works
   //     'images.unsplash.com',
   //     'placehold.co',
-      
+
   //   ];
   //   final lower = originalUrl.toLowerCase();
   //   if (corsSafeHosts.any(lower.contains)) {
@@ -188,15 +190,16 @@ class ApiService extends ChangeNotifier {
   static String getProxiedImageUrl(String originalUrl) {
     if (originalUrl.isEmpty) return '';
     //  If it's already a full URL, just return it!
-    if (originalUrl.startsWith('http://') || originalUrl.startsWith('https://')) {
+    if (originalUrl.startsWith('http://') ||
+        originalUrl.startsWith('https://')) {
       // Handle the broken path issue in your backend:
       // Backend sometimes sends: https://www.capital-sys.net/CKMMallAPI/ProductImages/https://...
       // We extract the real part after the second 'http'
-      final httpsIdx = originalUrl.indexOf('https://', 10); 
+      final httpsIdx = originalUrl.indexOf('https://', 10);
       if (httpsIdx > 0) {
         return originalUrl.substring(httpsIdx);
       }
-      
+
       final httpIdx = originalUrl.indexOf('http://', 10);
       if (httpIdx > 0) {
         return originalUrl.substring(httpIdx);
@@ -212,6 +215,7 @@ class ApiService extends ChangeNotifier {
     // Bare filename → prefix with backend host
     return 'https://www.capital-sys.net/CKMMallAPI/ProductImages/$originalUrl';
   }
+
   // ============= GET LOCAL IMAGE URL =============
   static String getLocalImageUrl(Product product) {
     if (product.image != null && product.image!.isNotEmpty) {
@@ -462,7 +466,7 @@ class ApiService extends ChangeNotifier {
   //       if (cat is! Map) continue;
   //       final id = cat['id'] ?? cat['categoryId'];
   //       if (id is! int) continue;
-      
+
   //       // Fetch products for this category, count them
   //       try {
   //         final prodUrl = Uri.parse(
@@ -491,7 +495,7 @@ class ApiService extends ChangeNotifier {
   //     print('category counts error: $e');
   //   }
   // }
-   Future<void> loadCategoryCounts() async {
+  Future<void> loadCategoryCounts() async {
     try {
       // 1. Fetch categories using the specific root ID (7)
       final url = Uri.parse(
@@ -512,12 +516,12 @@ class ApiService extends ChangeNotifier {
       }
 
       // 2. Parse ONLY top-level items and remove duplicates
-      final Set<int> processedIds = {}; 
+      final Set<int> processedIds = {};
       _categories = []; // Reset categories list
-      
+
       for (var item in list) {
         if (item is! Map<String, dynamic>) continue;
-        
+
         final id = item['id'] ?? item['categoryId'];
         if (id is! int) continue;
 
@@ -527,14 +531,14 @@ class ApiService extends ChangeNotifier {
 
         _categories.add(_parseCategoryFromJson(item));
       }
-      
+
       _sortedCategories = _categories;
 
       // 3. Recursively fetch counts for all categories and subcategories
       for (var category in _categories) {
         await _fetchRecursiveCounts(category.categoryId);
       }
-       _sortedCategories = _sortCategoriesByOrder(_categories);
+      _sortedCategories = _sortCategoriesByOrder(_categories);
       notifyListeners();
     } catch (e) {
       print('category counts error: $e');
@@ -550,8 +554,8 @@ class ApiService extends ChangeNotifier {
     final subCats = await fetchSubcategories(categoryId);
     for (var subCat in subCats) {
       // Avoid infinite loops if API returns itself as a child
-      if (subCat.categoryId == categoryId) continue; 
-      
+      if (subCat.categoryId == categoryId) continue;
+
       // Recursively fetch counts for the subcategory
       await _fetchRecursiveCounts(subCat.categoryId);
     }
@@ -629,7 +633,7 @@ class ApiService extends ChangeNotifier {
     }
   }
 
-   // ============= SUBCATEGORY FETCHING =============
+  // ============= SUBCATEGORY FETCHING =============
   final Map<int, List<Category>> _subcategoriesCache = {};
   Map<int, List<Category>> get subcategoriesCache => _subcategoriesCache;
 
@@ -656,13 +660,13 @@ class ApiService extends ChangeNotifier {
         } else if (data is Map<String, dynamic> && data['data'] is List) {
           list = data['data'];
         }
-      // print("printing"+data);
+        // print("printing"+data);
         // Parse the categories
         final subs = list
             .whereType<Map<String, dynamic>>()
             .map((j) => _parseCategoryFromJson(j))
             .toList();
-            
+
         _subcategoriesCache[categoryId] = subs;
         return subs;
       }
@@ -769,7 +773,7 @@ class ApiService extends ChangeNotifier {
     }
   }
 
-   Future<int?> getProductOwnerId(int productId) async {
+  Future<int?> getProductOwnerId(int productId) async {
     // 1. Return immediately if cached
     if (_productOwnerCache.containsKey(productId)) {
       return _productOwnerCache[productId];
@@ -779,14 +783,14 @@ class ApiService extends ChangeNotifier {
       final url = Uri.parse(
         'https://www.capital-sys.net/CKMMallAPI/api/Product/GetProductByProductID/$productId',
       );
-      
+
       // Use a plain http get (No notifyListeners needed here)
       final response = await http.get(url).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final dynamic data = json.decode(response.body);
         Map<String, dynamic>? productMap;
-        
+
         if (data is Map<String, dynamic>) {
           productMap = data;
         } else if (data is List && data.isNotEmpty) {
@@ -794,10 +798,10 @@ class ApiService extends ChangeNotifier {
         }
 
         if (productMap != null && productMap['userId'] != null) {
-          final uid = productMap['userId'] is int 
-              ? productMap['userId'] 
+          final uid = productMap['userId'] is int
+              ? productMap['userId']
               : int.tryParse(productMap['userId'].toString());
-          
+
           _productOwnerCache[productId] = uid;
           return uid;
         }
@@ -805,7 +809,7 @@ class ApiService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Failed to fetch owner for product $productId: $e');
     }
-    
+
     _productOwnerCache[productId] = null;
     return null;
   }
@@ -818,30 +822,27 @@ class ApiService extends ChangeNotifier {
 
       debugPrint('📡 Attempting to delete product: $url');
 
-      // Use BrowserClient for web to handle cookies automatically
-      final client = kIsWeb ? (BrowserClient()..withCredentials = true) : http.Client();
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
 
-      final response = await client.delete(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          // If you are on mobile and need to pass the cookie manually:
-          if (!kIsWeb && authCookie != null) 'Cookie': authCookie!,
-        },
-      ).timeout(const Duration(seconds: 15));
+      if (!kIsWeb && authCookie != null) {
+        headers['Cookie'] = authCookie!;
+      }
 
-      client.close();
+      final response = await _client
+          .delete(url, headers: headers)
+          .timeout(const Duration(seconds: 15));
 
-      debugPrint(' Delete response status: ${response.statusCode}');
-      debugPrint(' Delete response body: ${response.body}');
+      debugPrint('Delete response status: ${response.statusCode}');
+      debugPrint('Delete response body: ${response.body}');
 
       if (response.statusCode == 200 || response.statusCode == 204) {
-        // Remove from the local cache so it doesn't show the 3-dots if re-fetched
         _productOwnerCache.remove(productId);
         return true;
       }
-      
+
       return false;
     } catch (e) {
       debugPrint('❌ Error deleting product: $e');
@@ -1227,41 +1228,34 @@ class ApiService extends ChangeNotifier {
   List<Product> get recentlyViewedProducts => _recentlyViewedProducts;
 
   Future<void> loadRecentlyViewedTrendingProducts() async {
-    
     try {
       final bool isUserLoggedIn = _authCookie != null;
-      // 2. Choose the URL based on login state
+
       final String urlStr = isUserLoggedIn
           ? 'https://www.capital-sys.net/CKMMallAPI/api/Search/UserRecentlyViewedTrendingProducts'
           : 'https://www.capital-sys.net/CKMMallAPI/api/trending/GetTrendingProducts';
+
       final url = Uri.parse(urlStr);
+
       final headers = <String, String>{'Content-Type': 'application/json'};
+
       if (!kIsWeb && _authCookie != null) {
         headers['Cookie'] = _authCookie!;
       }
 
-      print('--- FETCHING RIGHT SLIDER ---');
-      print('URL: $url');
-      print('Is Logged In: $isUserLoggedIn');
+      debugPrint('--- FETCHING RIGHT SLIDER ---');
+      debugPrint('URL: $url');
+      debugPrint('Is Logged In: $isUserLoggedIn');
 
-      // 4. Fetch
-      http.Response response;
-      if (kIsWeb) {
-        final browserClient = BrowserClient();
-        browserClient.withCredentials = true; 
-        response = await browserClient
-            .get(url, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      } else {
-        response = await http
-            .get(url, headers: headers)
-            .timeout(const Duration(seconds: 15));
-      }
+      final response = await _client
+          .get(url, headers: headers)
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
+
         List<dynamic> list = [];
-        
+
         if (data is List) {
           list = data;
         } else if (data is Map<String, dynamic> && data['data'] is List) {
@@ -1272,11 +1266,14 @@ class ApiService extends ChangeNotifier {
             .whereType<Map<String, dynamic>>()
             .map((j) => _parseProductFromJson(j))
             .toList();
-            
-        print(' Loaded ${_recentlyViewedProducts.length} products for right slider');
+
+        debugPrint(
+          'Loaded ${_recentlyViewedProducts.length} products for right slider',
+        );
+
         notifyListeners();
       } else {
-        debugPrint(' Failed to load. Status: ${response.statusCode}');
+        debugPrint('Failed to load. Status: ${response.statusCode}');
       }
     } catch (e) {
       debugPrint('Error loading trending products: $e');

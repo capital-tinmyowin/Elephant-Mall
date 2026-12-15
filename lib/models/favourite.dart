@@ -48,5 +48,4 @@ class Favorite {
       // 'user': user?.toJson(),
     };
   }
-
 }

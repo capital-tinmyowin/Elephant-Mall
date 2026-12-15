@@ -182,9 +182,14 @@ class _HomePageState extends State<HomePage> {
                         if (isMobile) ...[buildPromotions(), sectionGap],
                         if (auth.isLoggedIn &&
                             recommendedProducts.isNotEmpty) ...[
-                          buildTitle("RECOMMENDED FOR YOU", onViewAll: () {
-                              context.go('/foryou'); // or wherever you want to go
-                            },),
+                          buildTitle(
+                            "RECOMMENDED FOR YOU",
+                            onViewAll: () {
+                              context.go(
+                                '/foryou',
+                              ); // or wherever you want to go
+                            },
+                          ),
                           sectionGap,
                           buildRecommendedProducts(),
                           sectionGap, // Add some space before the next section
@@ -396,7 +401,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-   Widget buildTitle(String text, {VoidCallback? onViewAll}) {
+  Widget buildTitle(String text, {VoidCallback? onViewAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

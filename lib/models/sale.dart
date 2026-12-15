@@ -3,8 +3,8 @@ class SaleModel {
   final String productName;
   final String categoryId;
   final double originalPrice; // price
-  final double salePrice;     // discount_Price
-  final int discount;         // calculated %
+  final double salePrice; // discount_Price
+  final int discount; // calculated %
   final String imageUrl;
   int favourite;
   final bool isEdit;
@@ -41,8 +41,8 @@ class SaleModel {
     final imageUrl = rawImage.isEmpty
         ? ''
         : rawImage.startsWith('http')
-            ? rawImage
-            : '$imageBase$rawImage';
+        ? rawImage
+        : '$imageBase$rawImage';
 
     return SaleModel(
       productId: int.tryParse(json['productId']?.toString() ?? '') ?? 0,

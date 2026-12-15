@@ -27,7 +27,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
@@ -133,7 +133,10 @@ class _RegisterPageState extends State<RegisterPage> {
         _emailController.text.trim(),
         _emailController.text.trim().toLowerCase(),
         _passwordController.text.trim(),
-        username: _fullNameController.text.trim().toLowerCase().replaceAll(' ', '_'),
+        username: _fullNameController.text.trim().toLowerCase().replaceAll(
+          ' ',
+          '_',
+        ),
       );
 
       setState(() => _isLoading = false);
@@ -141,13 +144,15 @@ class _RegisterPageState extends State<RegisterPage> {
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('🎉 Account created successfully! Welcome to Elephant Mall!'),
+            content: Text(
+              '🎉 Account created successfully! Welcome to Elephant Mall!',
+            ),
             backgroundColor: Colors.green,
             duration: Duration(seconds: 3),
           ),
         );
-        
-         context.go('/');
+
+        context.go('/');
       } else {
         final error = authService.errorMessage ?? 'Registration failed';
         ScaffoldMessenger.of(context).showSnackBar(
@@ -221,7 +226,9 @@ class _RegisterPageState extends State<RegisterPage> {
                               ),
                               Container(
                                 width: 1,
-                                margin: const EdgeInsets.symmetric(vertical: 50),
+                                margin: const EdgeInsets.symmetric(
+                                  vertical: 50,
+                                ),
                                 color: Colors.grey.shade300,
                               ),
                               Expanded(
@@ -302,9 +309,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget _rightSide(bool isMobile) {
     return Container(
       width: isMobile ? double.infinity : 400,
-      constraints: const BoxConstraints(
-        maxWidth: 400,
-        maxHeight: 700,),
+      constraints: const BoxConstraints(maxWidth: 400, maxHeight: 700),
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 20 : 35,
         vertical: isMobile ? 30 : 40,
@@ -323,8 +328,8 @@ class _RegisterPageState extends State<RegisterPage> {
       child: Form(
         key: _formKey,
         // 1. Validate automatically as user types
-        autovalidateMode: _autovalidate 
-            ? AutovalidateMode.onUserInteraction 
+        autovalidateMode: _autovalidate
+            ? AutovalidateMode.onUserInteraction
             : AutovalidateMode.disabled,
         child: SingleChildScrollView(
           child: Column(
@@ -338,7 +343,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const SizedBox(height: 25),
-              
+
               // Full Name
               _textField(
                 Icons.person_outline,
@@ -353,7 +358,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 },
               ),
               const SizedBox(height: 18),
-              
+
               // Email
               _textField(
                 Icons.email_outlined,
@@ -372,7 +377,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 },
               ),
               const SizedBox(height: 18),
-              
+
               // Password
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,14 +425,14 @@ class _RegisterPageState extends State<RegisterPage> {
                 ],
               ),
               const SizedBox(height: 18),
-              
+
               // Confirm Password
               _textField(
                 Icons.lock_outline,
                 "Confirm Password",
                 obscure: _obscureConfirmPassword,
                 controller: _confirmPasswordController,
-                focusNode: _confirmPasswordFocus, 
+                focusNode: _confirmPasswordFocus,
                 textInputAction: TextInputAction.done, // Done shows Enter icon
                 onFieldSubmitted: _register,
                 validator: (value) {
@@ -453,7 +458,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               // Terms & Conditions
               Row(
                 children: [
@@ -483,7 +488,10 @@ class _RegisterPageState extends State<RegisterPage> {
                       },
                       child: RichText(
                         text: TextSpan(
-                          style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[700],
+                          ),
                           children: [
                             const TextSpan(text: 'I agree to the '),
                             TextSpan(
@@ -501,7 +509,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 ],
               ),
               const SizedBox(height: 25),
-              
+
               // Create Account Button
               SizedBox(
                 width: double.infinity,
@@ -530,19 +538,22 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
               ),
               const SizedBox(height: 15),
-              
+
               // Socials...
               _socialButton(FontAwesomeIcons.google, "Sign up with Google"),
               const SizedBox(height: 15),
               _socialButton(FontAwesomeIcons.apple, "Sign up with Apple"),
               const SizedBox(height: 20),
-              
+
               // Sign In Link
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text("Already have an account? ", style: TextStyle(fontSize: 16)),
+                  const Text(
+                    "Already have an account? ",
+                    style: TextStyle(fontSize: 16),
+                  ),
                   GestureDetector(
                     onTap: () {
                       context.go('/login');
@@ -596,10 +607,11 @@ class _RegisterPageState extends State<RegisterPage> {
           onTapOutside: (event) {
             // Dismiss the keyboard
             FocusManager.instance.primaryFocus?.unfocus();
-            
+
             // If the user hasn't clicked "Create Account" yet, validate just this field
             if (!_autovalidate) {
-              final FormFieldState<String> fieldState = context.findAncestorStateOfType<FormFieldState<String>>()!;
+              final FormFieldState<String> fieldState = context
+                  .findAncestorStateOfType<FormFieldState<String>>()!;
               fieldState.validate();
             }
           },
@@ -619,7 +631,7 @@ class _RegisterPageState extends State<RegisterPage> {
             errorMaxLines: 2,
           ),
         );
-      }
+      },
     );
   }
 

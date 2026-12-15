@@ -76,7 +76,7 @@ class _SellerPageState extends State<NewSellerPage> {
 
         child: Column(
           children: [
-            const CommonHeader(showMobileHeader: true,),
+            const CommonHeader(showMobileHeader: true),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -174,12 +174,17 @@ class _SellerPageState extends State<NewSellerPage> {
                                             final item = items[index];
 
                                             return SellerItemWidget(
-                                              userID:sellerData["userID"] as int,
-                                              productCode:item["productCode"] as int,
-                                              productName:item["productName"] as String,
+                                              userID:
+                                                  sellerData["userID"] as int,
+                                              productCode:
+                                                  item["productCode"] as int,
+                                              productName:
+                                                  item["productName"] as String,
                                               price: item["price"] as int,
-                                              rating: (item["rating"] as num).toDouble(),
-                                              description:item["description"] as String,
+                                              rating: (item["rating"] as num)
+                                                  .toDouble(),
+                                              description:
+                                                  item["description"] as String,
                                               image: item["image"] as String,
                                             );
                                           },
