@@ -156,9 +156,9 @@ class _CategoryPageState extends State<CategoryPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  buildHero(),
-                  // _buildHeroCarousel(false),
-                  const SizedBox(height: 16),
+                  // buildHero(),
+                  // // _buildHeroCarousel(false),
+                  // const SizedBox(height: 16),
                   _buildProducts(),
                 ],
               ),
