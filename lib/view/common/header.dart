@@ -33,6 +33,18 @@ class _CommonHeaderState extends State<CommonHeader> {
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final uri = GoRouterState.of(context).uri;
+    if (uri.path == '/search') {
+      final q = uri.queryParameters['q'] ?? '';
+      if (_searchController.text != q) {
+        _searchController.text = q;
+      }
+    }
+  }
+
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 800;
     final authService = context.watch<AuthService>();
@@ -127,60 +139,64 @@ class _CommonHeaderState extends State<CommonHeader> {
                         controller: _searchController,
                         textAlignVertical: TextAlignVertical.center,
                         onSubmitted: (value) {
-                          if (value.trim().isNotEmpty) {
-                            //  CALL THE API HERE
-                            final authService = Provider.of<AuthService>(
-                              context,
-                              listen: false,
-                            );
-                            authService.recordUserSearch(
-                              value.trim(),
-                            ); // Fire-and-forget
+                          final trimmed = value.trim();
+                          if (trimmed.isEmpty) return;
 
-                            // --- Your existing navigation logic below ---
-                            final currentUri = GoRouterState.of(context).uri;
-                            final currentPath = currentUri.path;
-                            String relatedPage = 'Home';
-                            String queryParams = '';
+                          // Record search
+                          final authService = Provider.of<AuthService>(
+                            context,
+                            listen: false,
+                          );
+                          authService.recordUserSearch(trimmed);
 
-                            if (currentPath == '/search') {
-                              relatedPage =
-                                  currentUri.queryParameters['page'] ?? 'Home';
-                              final existingCatId =
-                                  currentUri.queryParameters['categoryId'];
-                              if (existingCatId != null) {
-                                queryParams = '&categoryId=$existingCatId';
-                              }
-                            } else if (currentPath == '/category') {
-                              relatedPage = 'Categories';
-                            } else if (currentPath.startsWith('/category/')) {
-                              relatedPage = 'CategoryDetails';
-                              final pathSegments = currentPath.split('/');
-                              if (pathSegments.length > 2) {
-                                queryParams = '&categoryId=${pathSegments[2]}';
-                              }
-                            } else if (currentPath == '/sale') {
-                              relatedPage = 'Sale';
-                            } else if (currentPath == '/new-in') {
-                              relatedPage = 'NewIn';
-                            } else if (currentPath == '/favourites') {
-                              relatedPage = 'Favorites';
-                            } else if (currentPath == '/foryou') {
-                              relatedPage = 'ForYou';
+                          // Build relatedPage/queryParams (same as before)
+                          final currentUri = GoRouterState.of(context).uri;
+                          final currentPath = currentUri.path;
+                          String relatedPage = 'Home';
+                          String queryParams = '';
+
+                          if (currentPath == '/search') {
+                            relatedPage =
+                                currentUri.queryParameters['page'] ?? 'Home';
+                            final existingCatId =
+                                currentUri.queryParameters['categoryId'];
+                            if (existingCatId != null) {
+                              queryParams = '&categoryId=$existingCatId';
                             }
-
-                            _searchController.clear();
-                            FocusScope.of(context).unfocus();
-
-                            // Delay slightly to prevent "deactivated widget" crash
-                            Future.delayed(const Duration(milliseconds: 100), () {
-                              if (!context.mounted) return;
-
-                              context.pushReplacement(
-                                '/search?q=${Uri.encodeComponent(value.trim())}&page=$relatedPage$queryParams',
-                              );
-                            });
+                          } else if (currentPath == '/category') {
+                            relatedPage = 'Categories';
+                          } else if (currentPath.startsWith('/category/')) {
+                            relatedPage = 'CategoryDetails';
+                            final segs = currentPath.split('/');
+                            if (segs.length > 2)
+                              queryParams = '&categoryId=${segs[2]}';
+                          } else if (currentPath == '/sale') {
+                            relatedPage = 'Sale';
+                          } else if (currentPath == '/new-in') {
+                            relatedPage = 'NewIn';
+                          } else if (currentPath == '/favourites') {
+                            relatedPage = 'Favorites';
+                          } else if (currentPath == '/foryou') {
+                            relatedPage = 'ForYou';
                           }
+
+                          FocusScope.of(context).unfocus();
+
+                          // IMPORTANT: use go() so the route is fully replaced and
+                          // SearchPage.didUpdateWidget runs when q changes.
+                          final newLocation =
+                              '/search?q=${Uri.encodeComponent(trimmed)}&page=$relatedPage$queryParams';
+
+                          // If we're already on /search with the exact same q, force a refresh:
+                          if (currentPath == '/search' &&
+                              currentUri.queryParameters['q'] == trimmed) {
+                            // Trigger a re-fetch by navigating away and back, or just call go() which
+                            // may not rebuild since params are identical. To force, we can use a
+                            // ValueKey on SearchPage or just push a replacement with a nonce.
+                            // Simpler: just call context.go with the same location; SearchPage
+                            // will be rebuilt because GoRouter creates a new widget.
+                          }
+                          context.go(newLocation);
                         },
                         decoration: InputDecoration(
                           hintText: "Search",

@@ -52,6 +52,8 @@ class _ProfilePageState extends State<ProfilePage> {
   // ADD THIS:
   bool _isLoadingBanners = false;
   int? _editingBannerId;
+  bool _isViewingNotifications = false;
+  bool _isViewingHelpCenter = false;
 
   // Profile data starts empty and is populated from the profile API.
   // About Me remains local and is intentionally not bound to the API.
@@ -1093,6 +1095,8 @@ class _ProfilePageState extends State<ProfilePage> {
           selectedMenu = index;
           _isAccountSettingsExpanded = false;
           _isViewingChangePassword = false;
+          _isViewingNotifications = false;
+          _isViewingHelpCenter = false;
         });
         if (title == "Profile") {
           setState(() {
@@ -1102,7 +1106,7 @@ class _ProfilePageState extends State<ProfilePage> {
         }
         if (title == "Favourite") {
           if (currentUser == null) {
-            print("❌ CURRENT USER IS NULL");
+            print(" CURRENT USER IS NULL");
             print("========================================");
 
             showUpdateMessage("Please login first.");
@@ -1164,6 +1168,23 @@ class _ProfilePageState extends State<ProfilePage> {
             _isViewingChangePassword = false;
           });
           _loadBanners(); // Fetch current banners
+          return;
+        }
+        if (title == "Notifications") {
+          setState(() {
+            _isViewingNotifications = true;
+            _isViewingHelpCenter = false;
+            _isViewingBannerSettings = false;
+          });
+          return;
+        }
+
+        if (title == "Help Center") {
+          setState(() {
+            _isViewingHelpCenter = true;
+            _isViewingNotifications = false;
+            _isViewingBannerSettings = false;
+          });
           return;
         }
       },
@@ -1251,6 +1272,22 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (_isViewingBannerSettings) {
       return buildBannerSettingsContent();
+    }
+    if (_isViewingNotifications) {
+      return buildPlaceholderContent(
+        icon: Icons.notifications_none_outlined,
+        title: "Notifications",
+        message:
+            "You're all caught up!\nNotifications will appear here once this feature is available.",
+      );
+    }
+    if (_isViewingHelpCenter) {
+      return buildPlaceholderContent(
+        icon: Icons.help_outline,
+        title: "Help Center",
+        message:
+            "Help articles and support options are coming soon.\nWe'll be here to help you shortly.",
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2924,5 +2961,127 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       showUpdateMessage("Unable to select image: $e");
     }
+  }
+
+  Widget buildPlaceholderContent({
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xffEEEEEE)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header with back button
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  setState(() {
+                    _isViewingNotifications = false;
+                    _isViewingHelpCenter = false;
+                    selectedMenu = 0;
+                  });
+                },
+              ),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 40),
+
+          // Centered placeholder body
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 500,
+                )
+                // Container(
+                //   width: 90,
+                //   height: 90,
+                //   decoration: BoxDecoration(
+                //     color: const Color(0xffF7EDD9),
+                //     shape: BoxShape.circle,
+                //   ),
+                //   // child: Icon(
+                //   //   icon,
+                //   //   size: 42,
+                //   //   color: const Color(0xFFC77C2E),
+                //   // ),
+                // ),
+                // const SizedBox(height: 20),
+                // Text(
+                //   title,
+                //   style: const TextStyle(
+                //     fontSize: 18,
+                //     fontWeight: FontWeight.bold,
+                //   ),
+                // ),
+                // const SizedBox(height: 8),
+                // Text(
+                //   message,
+                //   textAlign: TextAlign.center,
+                //   style: TextStyle(
+                //     fontSize: 14,
+                //     color: Colors.grey.shade600,
+                //     height: 1.5,
+                //   ),
+                // ),
+                // const SizedBox(height: 24),
+                // OutlinedButton(
+                  // onPressed: () {
+                  //   setState(() {
+                  //     _isViewingNotifications = false;
+                  //     _isViewingHelpCenter = false;
+                  //     selectedMenu = 0;
+                  //   });
+                  // },
+                  // style: OutlinedButton.styleFrom(
+                  //   side: BorderSide(color: Colors.grey.shade300),
+                  //   shape: RoundedRectangleBorder(
+                  //     borderRadius: BorderRadius.circular(8),
+                  //   ),
+                  //   padding: const EdgeInsets.symmetric(
+                  //     horizontal: 20,
+                  //     vertical: 12,
+                  //   ),
+                  // ),
+                  // child: const Text(
+                  //   "Back to Profile",
+                  //   style: TextStyle(color: Colors.black87),
+                  // ),
+                // ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 40),
+        ],
+      ),
+    );
   }
 }
