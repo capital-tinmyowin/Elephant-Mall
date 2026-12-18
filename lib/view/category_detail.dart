@@ -53,7 +53,8 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
   RangeValues _priceRange = const RangeValues(0, 1000000);
   bool _priceInitialized = false;
   String? _fetchedCategoryImagePath;
-
+  List<Category> _allFlatCategories = [];
+  bool _isFlattening = false;
 
   int get totalPages {
     final total = _sortedProducts(
@@ -105,6 +106,7 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
       if (_apiService.categoryCounts.isEmpty) {
         _apiService.loadCategoryCounts();
       }
+      await _loadAllFlatCategories();
       await _autoExpandCurrentCategory();
     });
   }
@@ -129,8 +131,49 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
         _priceMax = 1000000;
         _priceRange = const RangeValues(0, 1000000);
       });
-      _loadAndInitProducts();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _loadAndInitProducts();
+        await _autoExpandCurrentCategory();
+        if (_allFlatCategories.isEmpty) {
+          await _loadAllFlatCategories();
+        } else {
+          _scrollSelectedChipIntoView();
+        }
+      });
     }
+  }
+  Future<void> _loadAllFlatCategories() async {
+    if (_isFlattening) return;
+    _isFlattening = true;
+
+    final List<Category> flat = [];
+
+    Future<void> walk(List<Category> level) async {
+      for (final cat in level) {
+        flat.add(cat);
+
+        List<Category> subs;
+        if (_loadedSubcategories.containsKey(cat.categoryId)) {
+          subs = _loadedSubcategories[cat.categoryId]!;
+        } else {
+          subs = await _apiService.fetchSubcategories(cat.categoryId);
+          _loadedSubcategories[cat.categoryId] = subs;
+        }
+
+        if (subs.isNotEmpty) {
+          await walk(subs);
+        }
+      }
+    }
+
+    await walk(_apiService.categories);
+
+    if (!mounted) return;
+    setState(() {
+      _allFlatCategories = flat;
+      _isFlattening = false;
+    });
+    _scrollSelectedChipIntoView();
   }
 
   Future<void> _loadAndInitProducts() async {
@@ -198,7 +241,6 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
       }
       return false;
     }
-
     // Start the search from the top-level categories
     await expandPath(_currentCategoryId, _apiService.categories);
   }
@@ -658,64 +700,72 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
     );
   }
 
+
   // ============= MOBILE LAYOUT =============
   Widget _buildMobileLayout() {
     return Column(
       children: [
-        // FIX: Category chips wrapped in a bounded SizedBox with horizontal ListView
-        Consumer<ApiService>(
-          builder: (context, api, _) {
-            final cats = api.categories;
-            if (cats.isEmpty) return const SizedBox.shrink();
-            return SizedBox(
-              height: 50,
-              width: double.infinity,
-              // NEW: ScrollConfiguration forces web browsers to allow drag-scrolling
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    PointerDeviceKind.touch,
-                    PointerDeviceKind.mouse,
-                  },
-                ),
-                child: ListView.separated(
-                  controller: _chipScrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: cats.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final cat = cats[index];
-                    final isSelected = _currentCategoryId == cat.categoryId;
-                    return Center(
-                      child: FilterChip(
-                        label: Text(cat.categoryName),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          if (selected)
-                            _switchCategory(cat.categoryId, cat.categoryName);
-                        },
-                        backgroundColor: Colors.grey[100],
-                        selectedColor: const Color(0xFF2B6E3B).withOpacity(0.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+        SizedBox(
+          height: 50,
+          width: double.infinity,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                PointerDeviceKind.touch,
+                PointerDeviceKind.mouse,
+              },
+            ),
+            child: _allFlatCategories.isEmpty
+                ? const Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : ListView.separated(
+                    controller: _chipScrollController,
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: _allFlatCategories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final cat = _allFlatCategories[index];
+                      final isSelected = _currentCategoryId == cat.categoryId;
+
+                      return Center(
+                        child: FilterChip(
+                          label: Text(cat.categoryName),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            if (selected) {
+                              _switchCategory(
+                                cat.categoryId,
+                                cat.categoryName,
+                                photoPath: cat.photoPath,
+                              );
+                            }
+                          },
+                          backgroundColor: Colors.grey[100],
+                          selectedColor:
+                              const Color(0xFF2B6E3B).withOpacity(0.2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 13,
+                            color: isSelected
+                                ? const Color(0xFF2B6E3B)
+                                : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
                         ),
-                        labelStyle: TextStyle(
-                          fontSize: 13,
-                          color: isSelected
-                              ? const Color(0xFF2B6E3B)
-                              : Colors.black87,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            );
-          },
+                      );
+                    },
+                  ),
+          ),
         ),
         const SizedBox(height: 12),
         if (_isFilterOpen)
@@ -734,6 +784,28 @@ class _CategoryDetailPageState extends State<CategoryDetailPage> {
         _buildPagination(),
       ],
     );
+  }
+
+  void _scrollSelectedChipIntoView() {
+    if (!_chipScrollController.hasClients) return;
+    final index = _allFlatCategories
+        .indexWhere((c) => c.categoryId == _currentCategoryId);
+    if (index < 0) return;
+
+    // Approximate: each chip is ~120 px wide
+    final target = (index * 120.0).clamp(
+      0.0,
+      _chipScrollController.position.maxScrollExtent,
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_chipScrollController.hasClients) return;
+      _chipScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOut,
+      );
+    });
   }
 
   // ============= FILTERS =============

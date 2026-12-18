@@ -1,6 +1,7 @@
 import 'package:elephant_mall/services/auth_service.dart';
 import 'package:elephant_mall/view/category_detail.dart';
 import 'package:elephant_mall/view/favourite_page.dart';
+import 'package:elephant_mall/view/forgot_password.dart';
 import 'package:elephant_mall/view/home.dart';
 import 'package:elephant_mall/view/myListing.dart';
 import 'package:elephant_mall/view/profile.dart';
@@ -185,7 +186,7 @@ class MyApp extends StatelessWidget {
               child: CategoryDetailPage(
                 categoryId: categoryId,
                 categoryName: categoryName,
-                photopath:'',
+                photopath: '',
               ),
             );
           },
@@ -228,6 +229,10 @@ class MyApp extends StatelessWidget {
           path: '/foryou',
           pageBuilder: (context, state) =>
               NoTransitionPage(child: const RecommendedPage()),
+        ),
+        GoRoute(
+          path: '/forgot-password',
+          builder: (context, state) => const ForgotPasswordPage(),
         ),
       ],
     );

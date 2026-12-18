@@ -1026,4 +1026,75 @@ class ProfileService {
       return false;
     }
   }
+
+  Future<Map<String, dynamic>> forgotPassword({required String email}) async {
+    final url = Uri.parse(
+      'https://www.capital-sys.net/CKMMallAPI/api/User/ForgotPassword',
+    );
+    final body = jsonEncode({'email': email.trim()});
+
+    debugPrint('========== FORGOT PASSWORD REQUEST ==========');
+    debugPrint('URL: $url');
+    debugPrint('Body: $body');
+
+    late http.Response response;
+
+    if (kIsWeb) {
+      final client = BrowserClient()..withCredentials = true;
+      try {
+        response = await client.post(
+          url,
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: body,
+        );
+      } finally {
+        client.close();
+      }
+    } else {
+      final client = http.Client();
+      try {
+        response = await client.post(
+          url,
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: body,
+        );
+      } finally {
+        client.close();
+      }
+    }
+
+    debugPrint('FORGOT PASSWORD STATUS: ${response.statusCode}');
+    debugPrint('FORGOT PASSWORD BODY: ${response.body}');
+
+    if (response.statusCode == 401) {
+      throw Exception('Unauthorized (401).');
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String errorMsg = 'Failed to send reset email (${response.statusCode}).';
+      try {
+        final errorData = jsonDecode(response.body);
+        if (errorData is Map && errorData['message'] != null) {
+          errorMsg = errorData['message'].toString();
+        }
+      } catch (_) {}
+      throw Exception(errorMsg);
+    }
+
+    if (response.body.trim().isEmpty) return {'success': true};
+
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {'data': decoded};
+    } catch (_) {
+      return {'message': response.body};
+    }
+  }
 }
