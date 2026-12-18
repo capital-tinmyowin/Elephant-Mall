@@ -491,6 +491,7 @@ class _SellPageState extends State<SellPage> {
   List<BuyerContactMethod> buyerContactMethods = [];
 
   BuyerContactMethod? selectedBuyerContactMethod;
+  bool isSubcategoryListExpanded = true;
 
   // Actual API group ID selected in the dropdown.
   int? selectedBusinessContactGroupId;
@@ -544,6 +545,22 @@ class _SellPageState extends State<SellPage> {
   String? messengerError;
   String? categoryError;
   String? discountPriceError;
+
+  String _subcategoryNameById(int id) {
+    for (final tree in subcategoriesByParentId.values) {
+      for (final node in tree.expand((n) => n.flatten())) {
+        if (node.id == id) return node.name;
+      }
+    }
+    return 'ID $id'; // fallback if tree not loaded yet
+  }
+
+  void _removeSubcategory(int id) {
+    setState(() {
+      selectedSubcategoryIds.remove(id);
+      selectedCategoryIds.remove(id);
+    });
+  }
 
   final ProductService productService = ProductService();
   @override
@@ -1016,6 +1033,181 @@ class _SellPageState extends State<SellPage> {
         SnackBar(content: Text('Failed to load subcategories: $e')),
       );
     }
+  }
+
+  Widget _buildCategoryHeader({
+    required String title,
+    required bool isExpanded,
+    required VoidCallback onToggle,
+  }) {
+    return InkWell(
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+              size: 24,
+              color: Colors.grey.shade700,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpandableSubcategorySection(Category mainCat) {
+    final parentId = mainCat.categoryId;
+    Set<int> expandedMainCategoryIds = {};
+    final isExpanded = expandedMainCategoryIds.contains(parentId);
+    final tree = subcategoriesByParentId[parentId] ?? [];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header + arrow top-right
+          _buildCategoryHeader(
+            title: mainCat.categoryName,
+            isExpanded: isExpanded,
+            onToggle: () {
+              setState(() {
+                if (isExpanded) {
+                  expandedMainCategoryIds.remove(parentId);
+                } else {
+                  expandedMainCategoryIds.add(parentId);
+                  // load children if needed
+                  _loadSubcategoriesForCategory(parentId);
+                }
+              });
+            },
+          ),
+
+          // Tree body (only when expanded)
+          if (isExpanded) ...[
+            const Divider(height: 1),
+            if (isLoadingSubcategories && tree.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (tree.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'No subcategories',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+                child: Column(
+                  children: tree
+                      .map((node) => _buildCategoryNode(node, depth: 0))
+                      .toList(),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryNode(CategoryNode node, {required int depth}) {
+    final isChecked = selectedSubcategoryIds.contains(node.id);
+    final hasChildren = node.subcategories.isNotEmpty;
+    final isNodeExpanded = expandedSubcategoryIds.contains(node.id);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: depth * 16.0),
+          child: Row(
+            children: [
+              Checkbox(
+                value: isChecked,
+                onChanged: (v) {
+                  setState(() {
+                    if (v == true) {
+                      selectedSubcategoryIds.add(node.id);
+                    } else {
+                      selectedSubcategoryIds.remove(node.id);
+                    }
+                  });
+                },
+              ),
+              Expanded(child: Text(node.name)),
+              if (hasChildren)
+                IconButton(
+                  icon: Icon(
+                    isNodeExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (isNodeExpanded) {
+                        expandedSubcategoryIds.remove(node.id);
+                      } else {
+                        expandedSubcategoryIds.add(node.id);
+                      }
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+        if (hasChildren && isNodeExpanded)
+          ...node.subcategories.map(
+            (c) => _buildCategoryNode(c, depth: depth + 1),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSelectedSubcategoryTags() {
+    if (selectedSubcategoryIds.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: selectedSubcategoryIds.map((id) {
+            final name = _subcategoryNameById(id);
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InputChip(
+                label: Text(name, style: const TextStyle(fontSize: 13)),
+                deleteIcon: const Icon(Icons.close, size: 16),
+                onDeleted: () => _removeSubcategory(id),
+                backgroundColor: const Color(0xFFFFF2E8),
+                side: BorderSide(color: Colors.orange.shade200),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleMainCategory(Category category) async {
@@ -2152,21 +2344,24 @@ class _SellPageState extends State<SellPage> {
                   TextSpan(
                     text: " (Suggected Categories)",
                     style: TextStyle(
-                      fontSize: 18, // Smaller
+                      fontSize: 18,
                       fontWeight: FontWeight.w400,
-                      color: Colors.black, // Different color
+                      color: Colors.black,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 5),
+            _buildSelectedSubcategoryTags(),
+            const SizedBox(height: 5),
+
+            // Main category horizontal list
             SizedBox(
               height: 110,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // CATEGORY LIST
                   ListView.builder(
                     controller: _categoryScrollController,
                     scrollDirection: Axis.horizontal,
@@ -2174,7 +2369,6 @@ class _SellPageState extends State<SellPage> {
                     itemCount: categories.length,
                     itemBuilder: (context, index) {
                       final category = categories[index];
-
                       final isSelected = selectedCategoryIds.contains(
                         category.categoryId,
                       );
@@ -2243,8 +2437,6 @@ class _SellPageState extends State<SellPage> {
                       );
                     },
                   ),
-
-                  // LEFT ARROW OVER CATEGORY LIST
                   Positioned(
                     left: 0,
                     child: _categoryArrowButton(
@@ -2252,8 +2444,6 @@ class _SellPageState extends State<SellPage> {
                       onTap: () => _scrollCategories(false),
                     ),
                   ),
-
-                  // RIGHT ARROW OVER CATEGORY LIST
                   Positioned(
                     right: 0,
                     child: _categoryArrowButton(
@@ -2264,6 +2454,80 @@ class _SellPageState extends State<SellPage> {
                 ],
               ),
             ),
+
+            // ========== Subcategory list + arrow top-right ==========
+            if (selectedCategoryIds.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.white,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          isSubcategoryListExpanded =
+                              !isSubcategoryListExpanded;
+                        });
+                      },
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(10),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Subcategories',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              isSubcategoryListExpanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              size: 24,
+                              color: Colors.grey.shade700,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (isSubcategoryListExpanded) ...[
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: isLoadingSubcategories
+                            ? const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : _buildSubcategoryTreeList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          
           ],
         ),
 
@@ -2276,8 +2540,8 @@ class _SellPageState extends State<SellPage> {
             ),
           ),
 
-        // Nested subcategories (checkbox) for each selected main category
-        _buildSubcategorySection(),
+        // // Nested subcategories (checkbox) for each selected main category
+        // _buildSubcategorySection(),
 
         const SizedBox(height: 5),
 
@@ -2353,6 +2617,26 @@ class _SellPageState extends State<SellPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildSubcategoryTreeList() {
+    final nodes = <CategoryNode>[];
+    for (final parentId in selectedCategoryIds) {
+      nodes.addAll(subcategoriesByParentId[parentId] ?? []);
+    }
+
+    if (nodes.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('No subcategories', style: TextStyle(color: Colors.grey)),
+      );
+    }
+
+    return Column(
+      children: nodes
+          .map((node) => _buildCategoryNode(node, depth: 0))
+          .toList(),
     );
   }
 
